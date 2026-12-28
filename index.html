@@ -1,1451 +1,401 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="favicon.png" />
-    <title>David — Backend Engineer</title>
-
-    <style>
-        /* 라이트박스 오버레이 스타일 */
-        .lightbox-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.8); /* 반투명 검은색 배경 */
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000; /* 다른 콘텐츠 위에 표시 */
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 0.3s ease;
-        }
-
-        .lightbox-overlay.active {
-            opacity: 1;
-            visibility: visible;
-        }
-
-        /* 라이트박스 콘텐츠 (이미지 및 설명) */
-        .lightbox-content {
-            max-width: 90%;
-            max-height: 90%;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-
-        .lightbox-content img {
-            max-width: 100%;
-            max-height: 80vh; /* 뷰포트 높이의 80% 제한 */
-            display: block;
-            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
-            border-radius: 5px;
-        }
-
-        .lightbox-content .caption {
-            color: #fff;
-            margin-top: 10px;
-            font-size: 1rem;
-            text-align: center;
-            max-width: 100%;
-        }
-
-        /* 닫기 버튼 */
-        .lightbox-close {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            color: #fff;
-            font-size: 2rem;
-            cursor: pointer;
-            background: none;
-            border: none;
-            padding: 5px 10px;
-            line-height: 1;
-        }
-
-        .lightbox-close:hover {
-            color: #ccc;
-        }
-
-        .lightbox-nav {
-            position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #fff;
-            font-size: 3rem;
-            cursor: pointer;
-            background: none;
-            border: none;
-            padding: 0 15px;
-            opacity: 0.8;
-            transition: opacity 0.2s ease;
-            z-index: 1010; /* 이미지 위에 오도록 */
-        }
-
-        .lightbox-nav:hover {
-            opacity: 1;
-        }
-
-        .lightbox-nav.prev {
-            left: 10px;
-        }
-
-        .lightbox-nav.next {
-            right: 10px;
-        }
-
-        /* 모바일 화면에서 화살표 크기 조정 */
-        @media (max-width: 760px) {
-            .lightbox-nav {
-                font-size: 2.5rem;
-                padding: 0 10px;
-            }
-        }
-        /* ---------- 기본 (화면) ---------- */
-        /* 2단 레이아웃을 위한 Flexbox 컨테이너 */
-        .split-content{
-            display:flex;
-            gap:20px;
-            margin-bottom:14px;
-            align-items:flex-start; /* 상단 정렬 */
-        }
-        .content-left{
-            flex: 2; /* 왼쪽 콘텐츠 영역을 더 넓게 */
-            min-width: 50%;
-        }
-        .content-right{
-            flex: 1; /* 오른쪽 이미지 영역을 더 좁게 */
-            display: flex; /* 이미지를 중앙 정렬하기 위해 다시 flex 사용 */
-            justify-content: center;
-            padding-top:10px; /* 리스트와 높이를 맞추기 위한 약간의 여백 */
-        }
-        .content-right img{
-            max-width: 100%;
-            height: auto;
-            /* 모바일 명함처럼 좁은 이미지는 이 최대 너비로 제한 */
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-        }
-
-        /* 인쇄 시 레이아웃 분할 방지 */
-        .split-content { page-break-inside: avoid; break-inside: avoid; }
-        .stack-list{
-            display:flex;
-            flex-wrap:wrap;
-            gap:6px;
-            margin:8px 0 12px 0;
-            padding:0; /* ul의 기본 패딩 제거 */
-            list-style:none; /* ul의 기본 점 제거 */
-        }
-        .stack-badge{
-            background:#e6f4f3;
-            color:#0d7a79;
-            padding:4px 10px;
-            border-radius:4px;
-            font-size:0.85rem;
-            font-weight:600;
-            white-space:nowrap; /* 줄바꿈 방지 */
-            border:1px solid #c2e9e7;
-        }
-
-        /* 코드 스니펫 스타일 */
-        code, pre {
-            font-family: 'Consolas', 'Courier New', monospace;
-            font-size: 0.9em;
-            background-color: #f6f8fa; /* 밝은 회색 배경 */
-            padding: 2px 4px;
-            border-radius: 4px;
-            color: #333; /* 텍스트 색상 */
-        }
-        pre {
-            display: block;
-            padding: 10px;
-            margin: 10px 0;
-            border: 1px solid #e1e4e8;
-            overflow-x: auto; /* 긴 코드 가로 스크롤 */
-        }
-        :root{
-            --dark-header: #343a40;
-            --accent: #007bff;
-            --muted: #6c757d;
-            --sheet-bg: #fff;
-        }
-        html,body{height:100%;}
-        body{
-            /* [1페이지 기준] 글꼴 통일 (인라인 스타일에서 가져옴) */
-            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', Roboto, sans-serif;
-            background:#f8f9fa; color:#333; margin:0; padding:0; line-height:1.6;
-        }
-
-        /* sheet: 화면에서의 카드 스타일 */
-        .sheet{
-            max-width:900px;
-            margin:20px auto;
-            background:var(--sheet-bg);
-            border-radius:8px;
-            box-shadow:0 6px 18px rgba(0,0,0,0.06);
-            padding:20px;
-            page-break-after: always; /* 인쇄용 분리 */
-            overflow:hidden;
-            box-sizing:border-box;
-
-            /* [유지] pg-foot의 기준 위치 설정을 위해 position: relative 유지 */
-            position: relative;
-
-            min-height: auto;
-            max-height: none;
-            height: auto;
-        }
-
-        .cover-header h1{margin:0; font-size:1.6rem;}
-        .cover-header p{margin:6px 0 0; color:#adb5bd; font-size:0.95rem;}
-
-        h2{ font-size:1.25rem; color:#495057; margin:0 0 8px 0; padding-bottom:6px; border-bottom:2px solid #e9ecef;}
-        h3{
-            font-size:1.1rem;
-            color:#343a40;
-            margin:16px 0 8px 0;
-        }
-        h4{font-size:1rem; color:#495057; margin:10px 0 6px 0;} /* New h4 style */
-        .muted{color:var(--muted);}
-        ul{padding-left:1.5rem; margin-top:0.4rem;}
-        li{margin-bottom:0.45rem;}
-
-        /* [1페이지 기준] KPI 상세 설명에 맞춰서 .small 폰트 크기 통일 */
-        .small{font-size:0.85rem; color:var(--muted);}
-
-        .kpi-row{display:flex; gap:12px; flex-wrap:wrap; margin-top:10px;}
-        .kpi{ background:#f8f9fa; border:1px solid rgba(0,123,255,0.08); padding:10px; border-radius:8px; min-width:200px; flex:1; box-sizing:border-box;}
-        .kpi strong{display:block; font-size:1.02rem; color:#0f172a; margin-bottom:6px;}
-
-        /* img-placeholder 스타일 */
-        .img-placeholder{
-            /* float 대신 flexbox를 사용하여 오른쪽 정렬 */
-            display: flex;
-            justify-content: flex-end; /* 내용을 오른쪽으로 정렬 */
-            width: 70%; /* 부모 너비 전체 사용 */
-            margin: 10px 0 20px 0; /* 상하 여백 조정 */
-            /* 인쇄 시 이미지 아래의 텍스트가 잘리는 것을 방지 */
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .img-placeholder img {
-            max-width: 100%; /* 이미지가 부모 컨테이너를 넘지 않도록 */
-            height: auto;    /* 비율 유지 */
-            display: block;  /* 인라인 요소가 아닌 블록 요소로 */
-            border-radius: 6px; /* 이미지 자체에 둥근 모서리 적용 */
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08); /* 이미지에 그림자 추가 */
-        }
-
-        .result{
-            margin-top:10px;
-            margin-bottom:20px;
-            padding:10px 12px; border-left:4px solid var(--accent);
-            background:#f1f6ff; color:#0b3a75; font-weight:700; border-radius:6px;
-        }
-
-        .pg-foot{
-            font-size:13px; color:var(--muted);
-            border-top:1px solid rgba(0,0,0,0.04); padding-top:10px;
-            display:flex; justify-content:space-between; align-items:center;
-
-            margin-top: 14px;
-
-            /* [추가] 푸터 높이 추정값 (border-top + padding-top + 텍스트 높이) */
-            height: 30px;
-        }
-
-        /* 이미지 오버플로우 방지 및 원형 크롭 */
-        .profile-img-container {
-            overflow: hidden;
-        }
-        .profile-img-container img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            border-radius: 50%;
-        }
-
-        /* ===== PAGE 2 전용 테이블 스타일 ===== */
-        .highlight-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.95rem;
-        }
-
-        .highlight-table th,
-        .highlight-table td {
-            padding: 8px;
-            border: 1px solid #dee2e6;
-            text-align: left;
-        }
-
-        .highlight-table th {
-            background-color: #f1f3f5;
-            text-align: center;
-        }
-
-        /* 프로젝트명과 기간이 줄바꿈되지 않도록 */
-        .highlight-table td:first-child,
-        .highlight-table td:nth-child(2) {
-            white-space: nowrap;
-        }
-        .highlight-table a {
-            font-weight: normal;
-            color: #007bff;
-            text-decoration: none;
-        }
-
-        .highlight-table a:hover {
-            color: #0056b3;
-            text-decoration: underline;
-        }
-        .highlight-table a:visited {
-            color: #007bff;
-        }
-
-
-        /* 화면 반응형 조정 */
-        @media (max-width:760px){
-            .sheet{ margin:12px; padding:14px; }
-            .img-placeholder{
-                width:70%;
-                display: flex;
-                justify-content: center;
-                margin:8px 0;
-            }
-            .kpi-row{ flex-direction:column; }
-
-            /* 이 부분이 있어야 가로 스크롤이 생깁니다 */
-            .table-responsive {
-                display: block;
-                width: 100%;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
-            }
-
-            /* 테이블의 최소 너비를 보장하여 찌그러짐 방지 */
-            .highlight-table {
-                min-width: 600px;
-            }
-            /* [추가] 연락처 정보 모바일 대응 */
-            .contact-info {
-                flex-direction: column; /* 세로로 쌓기 */
-                align-items: flex-start !important; /* 왼쪽 정렬 */
-                gap: 4px; /* 항목 간 간격 */
-            }
-            .contact-info .sep {
-                display: none; /* 모바일에서 구분선(|) 숨기기 */
-            }
-        }
-
-        /* ---------- 모바일 화면 전용 (인쇄도 폭이 760px 미만이라 screen으로 한정) ---------- */
-        @media screen and (max-width:760px){
-            .sheet{ margin:10px; padding:16px; }
-            h2{ font-size:1.15rem; }
-
-            /* 표지: 사진과 소개를 가운데 정렬 */
-            section[aria-label="Cover"] > div:first-child{ justify-content:center; text-align:center; }
-            section[aria-label="Cover"] .profile-img-container{ width:110px !important; height:110px !important; }
-
-            /* 이미지·다이어그램은 화면 폭 전체 사용 */
-            .img-placeholder,
-            .img-placeholder[style]{ width:100% !important; justify-content:center; }
-            .img-placeholder img{ width:100%; }
-
-            /* 2단(글 + 이미지) 레이아웃을 세로로 */
-            .split-content{ flex-direction:column; gap:8px; }
-            .content-left{ min-width:0; }
-            .content-right{ padding-top:0; width:100%; }
-
-            /* 핵심 성과 요약 표를 카드 형태로 */
-            .table-responsive{ overflow-x:visible; }
-            .highlight-table{ min-width:0 !important; border:0; }
-            .highlight-table thead{ display:none; }
-            .highlight-table, .highlight-table tbody, .highlight-table tr, .highlight-table td{ display:block; width:auto; }
-            .highlight-table tr{
-                border:1px solid #dee2e6; border-radius:8px;
-                padding:10px 12px; margin-bottom:8px;
-            }
-            .highlight-table td,
-            section[aria-label="Highlights"] td{ border:0 !important; padding:0 !important; white-space:normal !important; }
-            .highlight-table td:first-child{ font-weight:700; margin-bottom:2px; }
-            .highlight-table td:nth-child(2){ font-size:0.8rem; color:var(--muted); margin-bottom:4px; }
-            .highlight-table td:nth-child(3){ font-size:0.9rem; }
-            .highlight-table td:nth-child(4){ font-size:0.8rem; color:var(--muted); }
-            .highlight-table td:nth-child(4)::before{ content:"역할 · "; }
-
-            /* 꼬리말이 길면 줄바꿈되도록 */
-            .pg-foot{ height:auto; gap:12px; font-size:0.75rem; }
-            .pg-foot > div:first-child{ flex:1; min-width:0; }
-            .pg-foot .page-num-placeholder{ white-space:nowrap; }
-        }
-
-        /* ---------- 페이지 이동 리모컨 (화면 전용, 인쇄 시 숨김) ---------- */
-        .page-nav{
-            position:fixed; right:20px; top:50%; transform:translateY(-50%);
-            z-index:900; width:200px; max-height:calc(100vh - 40px); overflow-y:auto;
-            background:#fff; border:1px solid #dee2e6; border-radius:8px;
-            box-shadow:0 6px 18px rgba(0,0,0,0.08);
-            font-size:0.8rem; line-height:1.35;
-        }
-        .page-nav-toggle{
-            display:flex; justify-content:space-between; align-items:center; width:100%;
-            padding:8px 12px; border:0; background:none; cursor:pointer;
-            font:inherit; font-weight:700; color:#343a40;
-        }
-        .page-nav ol{list-style:none; margin:0; padding:0 0 6px;}
-        .page-nav li{margin:0;}
-        .page-nav .nav-group{padding:8px 12px 2px; font-size:0.72rem; font-weight:700; color:var(--muted);}
-        .page-nav a{
-            display:block; padding:4px 12px 4px 10px; border-left:2px solid transparent;
-            color:#495057; text-decoration:none;
-        }
-        .page-nav a:hover{background:#f1f6ff;}
-        .page-nav a.active{border-left-color:var(--accent); color:var(--accent); font-weight:700; background:#f1f6ff;}
-        .page-nav .nav-num{display:inline-block; width:20px; color:#adb5bd;}
-        .page-nav.collapsed{width:auto;}
-        .page-nav.collapsed ol{display:none;}
-        .page-nav.collapsed .page-nav-toggle{gap:8px;}
-        @media (max-width:760px){
-            .page-nav{top:auto; bottom:16px; right:16px; transform:none;}
-        }
-
-        /* ---------- 인쇄 최적화 (A4 portrait) - 최종 pg-foot 수정 ---------- */
-        @page { size: A4 portrait; margin: 10mm; }
-        @media print {
-            * {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-            body {
-                background: white;
-            }
-
-            /* @page에서 A4 크기 및 기본 여백 설정 */
-            @page {
-                size: A4 portrait;
-                margin: 10mm;
-            }
-
-            .sheet{
-                /* [핵심 수정] absolute 기준을 위해 position: relative 유지 */
-                position: relative !important;
-
-                /* [유지] A4 용지 내 사용 가능 영역 100% 사용 및 마진 0 강제 */
-                width: 100% !important;
-                margin: 0 !important;
-
-                /* [유지] 인쇄 시 여백을 5mm로 줄여서 페이지가 넘치는 것을 방지 */
-                padding: 5mm !important;
-                box-shadow: none;
-                border-radius: 0;
-
-                /* [핵심] 푸터 높이만큼 하단 패딩을 추가하여 내용과 겹치지 않도록 공간 확보 */
-                /* 5mm(기존) + 30px(약 8mm, 푸터 높이) + 5mm(안전 마진) = 약 18mm */
-                padding-bottom: 18mm !important;
-
-                /* [수정] 모든 section 뒤에 강제 페이지 나누기 유지 */
-                page-break-after: always;
-                page-break-inside: avoid !important;
-
-                /* 높이 설정을 제거하여 내용의 흐름을 방해하지 않음 */
-                height: auto !important;
-                min-height: auto !important;
-                display: block !important;
-            }
-            /* [최종 해결책] 모든 링크 상태의 색상과 밑줄을 강제로 지정 */
-            a:link, a:visited, a:hover, a:active {
-                color: #007bff !important; /* 링크 색상 (파란색) */
-                text-decoration: none !important; /* 밑줄 없음 */
-            }
-            /* [핵심 수정] pg-foot을 sheet의 바닥에 절대 위치로 고정 */
-            .pg-foot {
-                position: absolute !important;
-                bottom: 5mm !important; /* sheet의 기존 padding-bottom 위치에 고정 */
-                left: 5mm !important; /* sheet의 padding-left와 동일 */
-                right: 5mm !important; /* sheet의 padding-right와 동일 */
-
-                page-break-before: avoid !important;
-
-                display: flex !important;
-                justify-content:space-between;
-                align-items:center;
-
-                margin-top:0 !important;
-            }
-
-            /* [핵심 수정] 마지막 페이지의 강제 페이지 나누기만 해제 */
-            .sheet:last-of-type {
-                page-break-after: auto !important;
-            }
-
-            /* 첫 번째 .sheet 요소에는 page-break-before를 적용하지 않습니다. */
-            .sheet:first-of-type {
-                page-break-before: avoid;
-                margin-top: 0;
-            }
-
-            /* 2페이지 이후의 상단 여백 문제 해결을 위해, padding-top 통일 */
-            section[aria-label="Highlights"] {
-                padding-top: 5mm !important;
-            }
-
-            /* [유지] 컨텐츠 플로우 컨트롤 */
-            .sheet h2, .sheet h3, .sheet h4,
-            .sheet p, .sheet ul, .sheet ol,
-            .sheet .split-content,
-            .sheet .img-placeholder,
-            .sheet .result,
-            .kpi-row,
-            .highlight-table {
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-
-            /* 2페이지의 테이블 행이 잘리는 것을 방지 (가장 중요) */
-            .highlight-table tr {
-                page-break-inside: avoid !important;
-            }
-
-            .cover-header{
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                color:#fff;
-                background:var(--dark-header);
-            }
-
-            h2{ font-size:1.2rem; }
-
-            /* [1페이지 기준] KPI 기준으로 인쇄 시 .small 폰트 크기 통일 */
-            .small{ font-size:0.85rem; }
-
-            /* ===== PAGE 2 전용 테이블 스타일 ===== */
-            section[aria-label="Highlights"] table {
-                page-break-inside: avoid; /* 테이블이 페이지 중간에서 잘리는 것 방지 */
-                border-collapse: collapse;
-            }
-
-            section[aria-label="Highlights"] th,
-            section[aria-label="Highlights"] td {
-                border: 1px solid #dee2e6;
-                padding: 6px 8px;
-            }
-
-            section[aria-label="Highlights"] th {
-                text-align: center !important;
-            }
-
-            section[aria-label="Highlights"] a {
-                color: black;
-                text-decoration: none;
-            }
-
-            /* ===== A4 한 장 맞춤: 인쇄 시에만 간격 축소 ===== */
-            /* 1페이지(표지) */
-            section[aria-label="Cover"] .profile-img-container {
-                width: 110px !important; height: 110px !important;
-            }
-            section[aria-label="Cover"] p {
-                line-height: 1.4 !important;
-                margin-top: 4px !important;
-            }
-            section[aria-label="Cover"] h3 {
-                margin-top: 10px !important;
-                margin-bottom: 6px !important;
-                padding-bottom: 3px !important;
-            }
-            section[aria-label="Cover"] .kpi-row {
-                gap: 3px !important;
-            }
-            section[aria-label="Cover"] .kpi {
-                padding: 5px 12px !important;
-            }
-            section[aria-label="Cover"] .kpi .small {
-                margin-top: 2px !important;
-            }
-            section[aria-label="Cover"] ul {
-                margin-top: 4px !important;
-                margin-bottom: 6px !important;
-            }
-            section[aria-label="Cover"] ul > li {
-                margin-bottom: 4px !important;
-                line-height: 1.4 !important;
-            }
-            section[aria-label="Cover"] ul > li > span,
-            section[aria-label="Cover"] .kpi .small {
-                line-height: 1.35 !important;
-            }
-            section[aria-label="Cover"] .contact-info {
-                margin-top: 6px !important;
-            }
-
-            /* 2페이지(핵심 성과 요약) */
-            section[aria-label="Highlights"] p.small {
-                margin: 8px 0 !important;
-            }
-            section[aria-label="Highlights"] th,
-            section[aria-label="Highlights"] td {
-                padding: 4px 8px !important;
-                line-height: 1.35;
-            }
-
-            /* 리모컨은 인쇄하지 않음 */
-            .page-nav {
-                display: none !important;
-            }
-
-            /* 상세 페이지 */
-            .sheet h3 {
-                margin-top: 14px !important;
-            }
-            #Ride-CTI .img-placeholder img {
-                max-height: 220px;
-                width: auto;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>김도빈 포트폴리오</title>
+<link rel="icon" href="favicon.png">
+<meta name="description" content="백엔드 개발자 김도빈의 포트폴리오. 라이드, 에이티링크, 코웨이, 세컨신드롬에서 한 일을 정리했습니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#1b1d20;font:16px/1.75 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:900px;margin:auto;padding:60px 24px 72px}
+h1,h2,h3,p,figure{margin:0}
+a{color:#1553b5;text-underline-offset:3px;text-decoration-thickness:1px}
+a:focus-visible,figure:focus-visible{outline:3px solid #1553b5;outline-offset:3px}
+mark{white-space:nowrap;background:linear-gradient(#fff0 58%,#ffe98a 58%,#ffe98a 92%,#fff0 92%);color:inherit;font-weight:600}
+header,.co{display:grid;grid-template-columns:132px 1fr;column-gap:36px}
+header img{width:112px;height:149px;object-fit:cover;display:block;border:1px solid #ddd}
+h1{font-size:27px;line-height:1.3;font-weight:700}
+header h1 span{font-size:16px;font-weight:400;color:#5d636b;margin-left:8px}
+header p{margin-top:10px}
+.mail{display:flex;flex-wrap:wrap;gap:2px 24px;font-size:15px}
+.co{border-top:1px solid #1b1d20;padding-top:15px;margin-top:44px}
+.co+.co{margin-top:28px;border-color:#cfd3d8}
+.side{font-size:14px;line-height:1.6;color:#5d636b}
+.side h2{font-size:17px;line-height:1.5;font-weight:700;color:#1b1d20}
+.co p+p{margin-top:10px}
+h3{font-size:18px;line-height:1.45;font-weight:700;margin-bottom:5px}
+h3.main{font-size:27px;line-height:1.3;letter-spacing:-.02em;margin:-4px 0 10px}
+h3 small{font-size:14px;font-weight:400;color:#5d636b;letter-spacing:0;margin-left:7px;white-space:nowrap}
+figure{grid-column:1/-1;margin:22px 0 20px;overflow-x:auto}
+figure img{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:#5d636b;margin-top:8px}
+.rest{grid-column:2}
+.rest h3{margin-top:32px}
+.etc{color:#5d636b;font-size:15px}
+.part{margin-top:110px}
+.firm{font-size:32px;line-height:1.3;letter-spacing:-.02em;font-weight:700}
+.firm span{font-size:16px;font-weight:400;letter-spacing:0;color:#5d636b;margin-left:12px}
+.part .co{margin-top:18px;scroll-margin-top:16px}.part .co+.co{margin-top:64px;border-color:#1b1d20}
+.part .co h3:not(.main){margin-top:26px}.part .co h3.main+h3{margin-top:0}
+.part .rest>h3:first-child{margin-top:4px}
+.side b{display:block;font-size:14px;color:#1b1d20;font-weight:600;margin-top:12px}.side b:first-child{margin-top:0}
+.co p.now{margin-top:22px;padding-top:12px;border-top:1px dashed #b6bcc4;font-weight:500}
+table{border-collapse:collapse;width:100%;margin:20px 0 6px;font-size:15px;line-height:1.55}
+caption{text-align:left;font-size:14px;color:#5d636b;padding-bottom:6px}
+th,td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-top:1px solid #cfd3d8}
+tr:last-child>*{border-bottom:1px solid #cfd3d8}
+th{font-weight:600;white-space:nowrap}td:last-child{color:#5d636b;font-size:14px;width:150px;padding-right:0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#f1f2f4;padding:1px 4px}
+.with{display:grid;grid-template-columns:1fr 200px;gap:28px;align-items:start}.with img{width:100%;border:1px solid #ddd}.part .with h3{margin-top:0!important}
+.inl{display:block;width:100%;max-width:520px;height:auto;margin:14px 0 4px}.inl.sm{max-width:340px}.inl.shot{max-width:560px;border:1px solid #d5d8dd}
+.up{margin-top:48px!important;text-align:right;font-size:15px}
+.part .side{grid-row:1/span 3}.part figure,.part .rest{grid-column:2}
+figure svg{display:block;width:100%;height:auto}
+@media screen and (max-width:640px){
+ main{padding:28px 18px 48px}
+ header{grid-template-columns:88px 1fr;column-gap:18px}header img{width:88px;height:117px}
+ header>div{display:contents}header h1{align-self:end;grid-column:2;grid-row:1}header img{grid-row:1/3}
+ header h1 span{display:block;margin:2px 0 0}
+ .mail{grid-column:2;grid-row:2;margin-top:4px!important;font-size:14px;display:block}.mail span{display:block}
+ header p{grid-column:1/-1}
+ .co{grid-template-columns:1fr;row-gap:8px}.rest{grid-column:1}
+ .side h2{display:inline;margin-right:8px}.side span{white-space:nowrap}
+ h3.main{font-size:24px;margin-top:6px}h3.main small{display:block;margin:2px 0 0}
+ figure img{width:680px}
+}
+@page{size:A4;margin:10mm 14mm}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{font-size:11px;line-height:1.55}main{padding:0;max-width:none}
+ figure{overflow:visible}
+ header,.co{grid-template-columns:27mm 1fr;column-gap:6mm}
+ header img{width:24mm;height:32mm}h1{font-size:19px}header h1 span{font-size:11.5px}header p{margin-top:5px}.mail{font-size:10.5px}
+ .co{margin-top:15px;padding-top:8px}.co+.co{margin-top:11px}.co p+p{margin-top:5px}
+ .side,h3 small,figcaption{font-size:10px}.side h2{font-size:12px}
+ h3{font-size:12.5px;margin-bottom:2px}h3.main{font-size:18px;margin:-2px 0 4px}
+ figure{margin:9px 0 8px;overflow:visible}figure img{width:112mm;margin:0 0 0 33mm}figcaption{margin:3px 0 0 33mm}
+ .rest h3{margin-top:12px}.etc{font-size:10.5px}a{color:inherit}
+}
+@media screen and (max-width:640px){
+ .part{margin-top:72px}.firm{font-size:27px}.firm span{display:block;margin:2px 0 0;font-size:15px}
+.side b{margin-top:6px}
+ .with{grid-template-columns:1fr}.with img{max-width:240px}
+ .part .side{grid-row:auto}.part figure,.part .rest{grid-column:1}
+ tr{display:grid;padding:8px 0;border-top:1px solid #cfd3d8}tr:last-child{border-bottom:1px solid #cfd3d8}th,td,tr:last-child>*{border:0;padding:1px 0}td:last-child{width:auto}
+ figure.map img{width:100%}figure svg{width:620px}
+}
+@page{@bottom-right{content:"김도빈  " counter(page);font:9px "IBM Plex Sans KR",sans-serif;color:#777}}
+@media print{
+ .up{display:none}.np{break-before:page;margin-top:0!important}figure svg{width:112mm}main>.co figure img{width:86mm}header img{width:21mm;height:28mm}main>.co+.co{margin-top:9px;padding-top:7px}
+ .part{margin:0;break-before:page}
+ .firm{font-size:19px}.firm span{font-size:11px;margin-left:8px}
+ .part .co{margin-top:8px}.part .co+.co{margin-top:20px}
+ .part .co h3:not(.main){margin-top:12px}
+ .side b{font-size:10px;margin-top:6px}
+ .co p.now{margin-top:11px;padding-top:7px}
+ table{font-size:10.5px;margin:9px 0 3px}caption,td:last-child{font-size:10px}th,td{padding:4px 8px 4px 0}td:last-child{width:34mm}
+ .part figure{margin:7px 0 6px}.part figure img,.part figcaption{margin-left:0}.part figure img{width:118mm}.part figure.p130 img{width:104mm}.part figure.p120 img{width:112mm}.part figure.p110 img{width:98mm}.part figure.map img{width:84mm}.part figure.p95 img{width:95mm}.part figure.p80 img{width:82mm}
+ .inl{max-width:80mm;margin:5px 0 2px}.inl.sm{max-width:44mm}.inl.shot{max-width:100mm}
+ .with{grid-template-columns:1fr 34mm}
+ h2,h3{break-after:avoid}figure,table,img,.side,.with{break-inside:avoid}p{orphans:2;widows:2}
+ #Coway-MobileOrder,#Coway-Card{break-inside:avoid}
+}
+html{scroll-behavior:smooth;scroll-padding-top:28px}#top{scroll-margin-top:60px}
+.toc{position:fixed;top:60px;left:calc(50% + 462px);width:160px;max-height:calc(100vh - 80px);overflow-y:auto;font-size:14px;line-height:1.45}
+.toc a{display:block;color:#5d636b;text-decoration:none;padding:3px 0 3px 12px;border-left:2px solid #e2e5e9}
+.toc a.f{color:#1b1d20;font-weight:600;padding-top:9px}
+.toc a:hover{color:#1553b5}
+.toc a[aria-current]{color:#1553b5;border-left-color:#1553b5;font-weight:600}
+.bar{display:none}
+.pg{display:none}
+@media screen and (max-width:1255px){
+ .toc{display:none}
+ .bar{display:flex;gap:4px;position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #1b1d20;overflow-x:auto;scrollbar-width:none;padding:0 max(12px,calc(50vw - 438px))}
+ .bar::-webkit-scrollbar{display:none}
+ .bar a{flex:none;display:flex;align-items:center;min-height:44px;padding:2px 9px 0;font-size:15px;color:#5d636b;text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+ .bar a[aria-current]{color:#1b1d20;font-weight:600;border-bottom-color:#1553b5}
+ html{scroll-padding-top:58px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.toc,.bar{display:none!important}.dt{display:none}.pg{display:inline}}
+</style>
 </head>
 <body>
+<nav class="toc" aria-label="목차"><a class="f" href="#top">처음</a><a class="f" href="#ride">라이드</a><a href="#Ride-CTI">AI 콜센터</a><a href="#Ride-Settlement">사후정산</a><a href="#Ride-Groupware">그룹웨어</a><a class="f" href="#atlink">에이티링크</a><a href="#At-Link-Contract">전자계약</a><a href="#At-Link-Infra">서버 분리</a><a class="f" href="#coway">코웨이</a><a href="#Coway-Migration">휴면회원 통합</a><a href="#Coway-ETL">고객 정보</a><a href="#Coway-MobileOrder">앱 알림</a><a href="#Coway-Card">모바일 명함</a><a class="f" href="#dalock">세컨신드롬</a><a href="#2nd-Infra">AWS 전환</a><a href="#2nd-Service">서비스 개발</a><a class="f" href="#side">개인 작업</a></nav>
+<nav class="bar" aria-label="이동 메뉴"><a href="#top">처음</a><a href="#ride">라이드</a><a href="#atlink">에이티링크</a><a href="#coway">코웨이</a><a href="#dalock">세컨신드롬</a><a href="#side">개인 작업</a></nav>
+<main>
+<header id="top">
+ <img src="img/profile.jpg" alt="김도빈 증명사진">
+ <div>
+  <h1>김도빈<span>백엔드 개발자, 6년차</span></h1>
+  <p>전화로 안내하고 엑셀로 맞추던 일을 시스템으로 옮겨 왔습니다. 지금은 라이드에서 상담원이 쓸 AI 콜센터를 만들고 있습니다. 2시간 걸리던 데이터 이관을 병렬 처리와 파일 I/O, 메모리 최적화로 <mark>5분 미만</mark>까지 줄인 적도 있습니다.</p>
+  <p class="mail"><span>📧 <a href="mailto:zkffhtm6523@gmail.com">zkffhtm6523@gmail.com</a></span><span>💻 <a href="https://github.com/zkffhtm6523">github.com/zkffhtm6523</a></span></p>
+ </div>
+</header>
 
-<!-- ===== PAGE 1 (헤더 포함) ===== -->
-<section class="sheet" id="Cover" data-nav="표지" aria-label="Cover" style="padding: 20px; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', Roboto, sans-serif; color: #212529;">
-    <div style="display:flex; align-items:center; gap:24px; flex-wrap:wrap;">
-        <div class="profile-img-container" style="flex-shrink:0; width:140px; height:140px; border-radius:70px; border:2px solid #dee2e6; background:#f8f9fa;">
-            <img src="resources/david-image.jpg" alt="프로필 사진" style="width:100%; height:100%; border-radius:70px; object-fit: cover;">
-        </div>
-
-        <div style="flex:1; min-width:220px;">
-            <h1 style="margin:0; font-size:2rem; color:#343a40;">김 도 빈</h1>
-            <p style="margin:4px 0; font-size:1rem; color:#495057;">Backend Engineer · 6년차</p>
-            <p style="margin-top:8px; font-size:0.95rem; color:#6c757d; line-height:1.5;">
-                Kotlin(Java)과 Spring Boot 기반의 백엔드 개발자로, 서비스의 운영 효율성과 시스템 안정성을 최우선으로 고려합니다. 대용량 데이터 환경에서의 성능 최적화 및 모니터링 체계 구축에 강점을 보유하고 있으며, 비즈니스 성장에 기여하는 견고한 아키텍처 설계 및 구현을 지향합니다.
-            </p>
-        </div>
-    </div>
-
-    <h3 style="border-bottom: 2px solid #e9ecef; padding-bottom: 5px; margin-bottom: 5px; color:#343a40;">핵심 정량적 성과 (KPI)</h3>
-    <div class="kpi-row" style="display: flex; flex-direction: column; gap: 4px;">
-        <div class="kpi" style="min-width: 100%; flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 12px; background-color: #f8f9fa; border-radius: 5px; border-left: 5px solid #007bff;">
-            <strong style="margin:0;">법정검사 정산 문의 전화 70% 감소</strong>
-            <div class="small" style="text-align: left; margin-top: 4px; font-size: 0.85rem; color: #6c757d; line-height: 1.4;">비용 안내 전화를 정산 URL 발송으로 바꾸고, Bedrock 영수증 판독과 이체 완료 SMS 자동 매칭으로 엑셀 정산 수작업을 제거</div>
-        </div>
-        <div class="kpi" style="min-width: 100%; flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 12px; background-color: #f8f9fa; border-radius: 5px; border-left: 5px solid #007bff;">
-            <strong style="margin:0;">데이터 Migration 성능 95% 이상 개선</strong>
-            <div class="small" style="text-align: left; margin-top: 4px; font-size: 0.85rem; color: #6c757d; line-height: 1.4;">병렬 프로그래밍, 파일 I/O, 메모리 최적화를 통해 불안정했던 2시간 소요의 대규모 데이터 마이그레이션 프로세스를 5분 미만으로 단축하고 안정성을 확보</div>
-        </div>
-        <div class="kpi" style="min-width: 100%; flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 12px; background-color: #f8f9fa; border-radius: 5px; border-left: 5px solid #007bff;">
-            <strong style="margin:0;">모니터링 시스템 확립 및 운영 안정성 확보</strong>
-            <div class="small" style="text-align: left; margin-top: 4px; font-size: 0.85rem; color: #6c757d; line-height: 1.4;">클라우드 네이티브 (CloudWatch, Datadog) 및 오픈소스 (Prometheus, Grafana) 기반의 모니터링 체계를 구축하고, 핵심 메트릭 및 에러 추적 알림 시스템을 수립하여 운영 안정성을 확보</div>
-        </div>
-        <div class="kpi" style="min-width: 100%; flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 8px 12px; background-color: #f8f9fa; border-radius: 5px; border-left: 5px solid #007bff;">
-            <strong style="margin:0;">고객 정보 조회 API 응답 0.5초 이내로 단축</strong>
-            <div class="small" style="text-align: left; margin-top: 4px; font-size: 0.85rem; color: #6c757d; line-height: 1.4;">700만 건 규모의 DB에서 복합 인덱스 설계 및 쿼리 튜닝을 통해 조회 지연을 해소하고, 전화 수신 시 고객 정보를 즉시 팝업으로 제공</div>
-        </div>
-    </div>
-
-    <h3 style="margin-top:22px; border-bottom: 2px solid #e9ecef; padding-bottom: 5px; margin-bottom: 15px; color:#343a40;">주요 경력 스냅샷</h3>
-    <ul style="padding-left:0; list-style:none; color:#495057; font-size:0.95rem; margin-top: 10px;">
-        <li style="margin-bottom: 12px; line-height: 1.5;">
-            <strong style="color:#343a40;">라이드(주)</strong> <span style="font-weight: normal; color: #495057;">(2026.01 ~ 재직중)</span>
-            <span style="display: block; margin-top: 2px; margin-left: 15px; color:#6c757d; font-size: 0.9rem; line-height: 1.4;">실시간 AI 콜센터 자체 구축(테크 리드), 법정검사 사후정산 자동화, 렌트카 정비 관리·사고 문서 징구 시스템 설계 및 개발</span>
-        </li>
-        <li style="margin-bottom: 12px; line-height: 1.5;">
-            <strong style="color:#343a40;">에이티링크_펫링크</strong> <span style="font-weight: normal; color: #495057;">(2024.09 ~ 2025.09)</span>
-            <span style="display: block; margin-top: 2px; margin-left: 15px; color:#6c757d; font-size: 0.9rem; line-height: 1.4;">400여 분양샵용 전자계약 시스템 설계, 서버 도메인별 분리, 배포 자동화·모니터링 구축</span>
-        </li>
-        <li style="margin-bottom: 12px; line-height: 1.5;">
-            <strong style="color:#343a40;">코웨이</strong> <span style="font-weight: normal; color: #495057;">(2022.01 ~ 2024.07)</span>
-            <span style="display: block; margin-top: 2px; margin-left: 15px; color:#6c757d; font-size: 0.9rem; line-height: 1.4;">일반 약 120만 + 휴면 22만 회원 대상의 통합 회원/인증 서비스 개발 참여, Kafka 기반 실시간 이벤트 처리 모듈 및 대용량 배치 시스템 구현을 통해 시스템 안정화에 기여</span>
-        </li>
-        <li style="margin-bottom: 12px; line-height: 1.5;">
-            <strong style="color:#343a40;">세컨신드롬_미니창고 다락</strong> <span style="font-weight: normal; color: #495057;">(2020.12 ~ 2021.12)</span>
-            <span style="display: block; margin-top: 2px; margin-left: 15px; color:#6c757d; font-size: 0.9rem; line-height: 1.4;">사전예약·상담 연동·운송 거리 계산 개발, 구독결제 정산 안정화, AWS 3티어 전환</span>
-        </li>
-    </ul>
-
-    <h3 style="margin-top:22px; border-bottom: 2px solid #e9ecef; padding-bottom: 5px; margin-bottom: 5px; color:#343a40;">주요 기술 스택</h3>
-    <ul class="stack-list" style="display:flex; flex-wrap:wrap; gap:8px; padding:0; list-style:none;">
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Kotlin</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Java</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Spring Boot</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">JPA/Querydsl</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">MySQL</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">AWS</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Redis</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Kafka</li>
-        <li class="stack-badge" style="background:#e9ecef; padding:4px 8px; border-radius:4px; color:#343a40;">Docker</li>
-    </ul>
-
-    <div class="contact-info" style="margin-top:12px; font-size:0.9rem; color:#495057; line-height:1.5; display:flex; flex-wrap:wrap; align-items:center;">
-        <span>
-            <strong>
-                E-Mail : <a href="mailto:zkffhtm6523@gmail.com" style="color: #007bff;">zkffhtm6523@gmail.com</a>
-            </strong>
-        </span>
-        <span class="sep" style="margin: 0 8px; color: #adb5bd;">|</span>
-        <span>
-            <strong>
-                Github : <a href="https://github.com/zkffhtm6523" target="_blank" style="color: #007bff;">github.com/zkffhtm6523</a>
-            </strong>
-        </span>
-    </div>
-
-    <div class="pg-foot" style="display:flex; justify-content:space-between; margin-top:8px; font-size:0.85rem; color:#868e96;">
-        <div>Backend Engineer_김도빈</div>
-        <div class="page-num-placeholder">페이지 1 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>라이드(주)</h2><span>2026.01 ~ 재직 중</span></div>
+ <div>
+  <h3 class="main">실시간 AI 콜센터 <small>2026.08 ~ 진행 중</small></h3>
+  <p>상용 AICC는 임대료가 연 수천만 원대였습니다. 상담 내용은 손으로 적었고 ERP와도 이어지지 않았습니다. 그래서 직접 만들고 있습니다.</p>
+  <p>전화를 받는 Telephony, 통화 음성을 넘기는 Media-Relay, 업무를 처리하는 Core를 각각 다른 서버로 나눴습니다. 배포를 하더라도 진행 중인 통화의 음질에는 영향이 없어야 했기 때문입니다.</p>
+ </div>
+ <figure tabindex="0"><img src="img/ride-cti.png" alt="AI 콜센터 전체 구성도. Telephony, Media-Relay, Core 세 서버와 상담원 콘솔, Amazon Transcribe, SQS, Bedrock의 연결"><figcaption>전체 구성도. 파란 테두리가 나눠서 구축한 서버 세 대입니다.</figcaption></figure>
+ <div class="rest">
+  <p>통화가 끝나면 요약할 작업을 SQS에 쌓아 둡니다. 배포하는 사이에 끝난 통화도 요약이 빠지지 않습니다. 녹취와 자막, 요약은 모두 서울 리전에서 처리해 통화 내용이 국외로 나가지 않습니다. 현재 개발 환경에서 IVR부터 실시간 자막, 자동 요약까지 전 구간이 동작합니다. <a href="#Ride-CTI"><span class="dt">자세히</span><span class="pg">2쪽</span></a></p>
+  <h3>법정검사 사후정산 <small>2026.04 ~ 2026.06</small></h3>
+  <p>전화 대신 정산 URL을 보내 고객이 영수증을 직접 올리게 했습니다. 금액은 Bedrock이 읽어 정산 금액과 대조하고, 이체가 끝났는지는 이체 양식에 넣어 둔 고유값과 은행 SMS를 맞춰 확인합니다. <mark>관련 문의 전화가 70% 줄었고</mark> 엑셀 수작업이 없어졌습니다. <a href="#Ride-Settlement"><span class="dt">자세히</span><span class="pg">2쪽</span></a></p>
+  <h3>사내 그룹웨어 <small>2026.11 ~ 진행 중</small></h3>
+  <p>여러 솔루션에 흩어진 업무를 한곳에 모으려고 직접 만들고 있습니다. 동료들과 나눠 개발하며, 저는 서버의 기본 구조와 결재, 근태, 인사, 총무, 자금을 서버부터 웹 화면까지 맡았습니다. 현재 직원들이 쓰고 있습니다. <a href="#Ride-Groupware"><span class="dt">자세히</span><span class="pg">3쪽</span></a></p>
+  <p class="etc">이 밖에 렌트카 정비 관리와 사고 문서 징구 시스템을 설계하고 개발했습니다.</p>
+ </div>
 </section>
 
-
-<!-- ===== PAGE 2 ===== -->
-<section class="sheet" id="Highlights" data-nav="핵심 성과 요약" aria-label="Highlights">
-    <h2>핵심 성과 요약</h2>
-    <p class="small" style="margin-bottom:16px; margin-top:12px;">
-        아래 표는 포트폴리오에 포함된 프로젝트를 최신 순으로 정리한 핵심 성과 요약입니다.
-        각 프로젝트명을 클릭하면 상세 내용 페이지로 이동합니다.
-    </p>
-    <h4>프로젝트</h4>
-    <div class="table-responsive">
-        <table class="highlight-table" style="width:100%; border-collapse:collapse;">
-            <thead>
-            <tr style="background:#f1f3f5; text-align:left;">
-                <th style="padding:8px; border:1px solid #dee2e6;">프로젝트명</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">프로젝트 기간</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">핵심 내용</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">담당 역할</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr>
-                <td><a href="#Ride-CTI">[라이드] 실시간 AI 콜센터</a></td>
-                <td>2026.08 ~ 진행 중</td>
-                <td>상용 AICC 임대를 자체 구축으로 전환</td>
-                <td>테크 리드 · 전 구간 설계 및 구축</td>
-            </tr>
-            <tr>
-                <td><a href="#Ride-Settlement">[라이드] 법정검사 사후정산 자동화</a></td>
-                <td>2026.04 ~ 2026.06</td>
-                <td>영수증 판독부터 이체 확인까지 자동화</td>
-                <td>전체 설계 및 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#At-Link-Contract">[에이티링크] 전자계약 시스템</a></td>
-                <td>2025.03 ~ 2025.09</td>
-                <td>분양샵 맞춤형 전자계약 템플릿 설계</td>
-                <td>전체 아키텍처 설계 및 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#At-Link-Infra">[에이티링크] 인프라 아키텍처</a></td>
-                <td>2024.11 ~ 2025.09</td>
-                <td>단일 서버를 도메인별로 분리하고 배포 자동화</td>
-                <td>전체 아키텍처 설계 및 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#Coway-Migration">[코웨이] 휴면회원 통합</a></td>
-                <td>2024.01 ~ 2024.03</td>
-                <td>휴면회원과 일반회원 통합</td>
-                <td>회원 통합 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#Coway-MobileOrder">[코웨이] Kafka 활용한 앱 알림</a></td>
-                <td>2022.11 ~ 2022.12</td>
-                <td>Kafka 기반 Push 시스템 구축</td>
-                <td>Consumer 서버 개발, FCM 연동, 모니터링 연동</td>
-            </tr>
-            <tr>
-                <td><a href="#Coway-ETL">[코웨이] 고객 정보 ETL</a></td>
-                <td>2022.09 ~ 2022.10</td>
-                <td>ETL 파이프라인 구축 및 API 개발</td>
-                <td>ETL 설계, API 개발, 인덱스 최적화</td>
-            </tr>
-            <tr>
-                <td><a href="#Coway-Card">[코웨이] 모바일 명함</a></td>
-                <td>2022.06 ~ 2022.08</td>
-                <td>판매인 정보 연동 모바일 명함 개발</td>
-                <td>백엔드 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#2nd-Service">[세컨신드롬] 서비스 개발 및 운영</a></td>
-                <td>2020.12 ~ 2021.12</td>
-                <td>상담 시스템, 운송 요금, 사전예약 등 서비스 개발</td>
-                <td>백엔드 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#2nd-Infra">[세컨신드롬] 인프라 및 정산 안정화</a></td>
-                <td>2020.12 ~ 2021.12</td>
-                <td>정산 서버 및 인프라 안정화</td>
-                <td>백엔드 개발</td>
-            </tr>
-            </tbody>
-        </table>
-    </div>
-
-    </br>
-    <h4>사이드 프로젝트</h4>
-    <div class="table-responsive">
-        <table class="highlight-table" style="width:100%; border-collapse:collapse;">
-            <thead>
-            <tr style="background:#f1f3f5; text-align:left;">
-                <th style="padding:8px; border:1px solid #dee2e6;">프로젝트명</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">프로젝트 기간</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">핵심 내용</th>
-                <th style="padding:8px; border:1px solid #dee2e6;">담당 역할</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr>
-                <td><a href="#side-project-1">Allwebtoon</a></td>
-                <td>2026.04 ~ 2026.05</td>
-                <td>웹툰 추천 및 정보 사이트</td>
-                <td>전체 아키텍처 설계 및 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#side-project-1">MindMood</a></td>
-                <td>2026.04 ~ 2026.04</td>
-                <td>감정일기 작성 및 감정 현황 파악</td>
-                <td>전체 아키텍처 설계 및 개발</td>
-            </tr>
-            <tr>
-                <td><a href="#side-project-2">PCria</a></td>
-                <td>2026.04 ~ 2026.04</td>
-                <td>PC방 좌석 예약 및 음식 주문 사이트</td>
-                <td>전체 아키텍처 설계 및 개발</td>
-            </tr>
-            </tbody>
-        </table>
-    </div>
-    <div class="pg-foot" style="margin-top:16px;">
-        <div>핵심 성과 요약</div>
-        <div class="page-num-placeholder">페이지 2 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>에이티링크</h2><span>펫링크</span><br><span>2024.09 ~ 2025.09</span></div>
+ <p>분양샵 400여 곳의 계약서 양식이 서로 달라, 매장이 양식을 직접 등록하는 전자계약 시스템을 설계했습니다. 한 대에 몰려 있던 서버를 도메인별로 나누고 배포 자동화와 모니터링을 붙였습니다. <a href="#At-Link-Contract"><span class="dt">자세히</span><span class="pg">4쪽</span></a></p>
 </section>
 
-<!--라이드 - 실시간 AI 콜센터-->
-<section class="sheet" id="Ride-CTI" data-nav-group="라이드" data-nav="실시간 AI 콜센터" aria-label="Ride - CTI">
-    <h2>[라이드] 실시간 AI 콜센터 및 업무 자동화</h2>
-    <p class="muted">기간: 2026.01 ~ 재직 중</p>
-
-    <h3 style="margin-top: 24px;">1. 실시간 AI 콜센터 자체 구축</h3>
-    <p class="small">기간: 2026.08 ~ 진행 중 | 역할: 테크 리드 · CTI 전체 아키텍처 설계 · Telephony·Core·Media-Relay·인프라 구축 · 상담원 콘솔·SDK 설계</p>
-    <p class="small">기술: Kotlin, Spring Boot, Asterisk, Python, Amazon Transcribe·Bedrock·Polly·SQS, AWS EC2</p>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>상용 AICC 임대료 연 수천만 원대 · 상담 내용 수기 기록 · ERP와 정보 미연동</li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2026-ride-cti-1.png" data-lightbox="2026-ride-cti-1">
-            <img src="resources/2026-ride-cti-1.png" alt="AI 콜센터 전체 구성도">
-        </a>
-    </div>
-    <h4>접근(How)</h4>
-    <ul>
-        <li>Telephony(PBX) / Core / Media-Relay 3개 서버로 분리하고 Blue/Green 무중단 배포로, 배포가 통화 음질에 영향을 주지 않게 설계</li>
-        <li>상담원·고객 음성을 따로 받아 화자가 구분된 실시간 자막 제공(Transcribe)</li>
-        <li>통화 종료 시 요약 작업을 SQS에 적재해, 배포 중 끝난 통화도 요약이 누락되지 않게 처리(Bedrock)</li>
-        <li>관리자가 IVR 시나리오를 워크플로처럼 노드·연결선으로 그리는 편집기 구축, 게시 단위 버전 관리·롤백</li>
-        <li>인입번호별 IVR·센터별 큐 분배, 안내 멘트를 고치면 음성 합성(Polly)부터 배포까지 자동화</li>
-        <li>녹취·자막·요약을 모두 서울 리전에서 처리해 통화 내용이 국외로 나가지 않게 구성</li>
-        <li>통화 자막·통화 제어 버튼을 iframe SDK로 배포해 ERP 화면에 임베드</li>
-    </ul>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        개발 환경에서 IVR·큐 분배·녹취·실시간 자막·자동 요약 전 구간 동작
-    </div>
-    <div class="pg-foot">
-        <div>[라이드] 실시간 AI 콜센터 및 업무 자동화</div>
-        <div class="page-num-placeholder">페이지 3 / 14</div>
-    </div>
-</section>
-<!--라이드 - 법정검사 사후정산-->
-<section class="sheet" id="Ride-Settlement" data-nav-group="라이드" data-nav="법정검사 사후정산" aria-label="Ride - Settlement">
-    <h3 style="margin-top: 24px;">2. 법정검사 사후정산 자동화</h3>
-    <p class="small">기간: 2026.04 ~ 2026.06</p>
-    <p class="small">기술: Kotlin, Spring Boot, Amazon Bedrock(Claude Sonnet), Android SMS 연동</p>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>비용 안내 전화 응대, 견적서 수기 판독, 엑셀로 정산 관리</li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2026-ride-settlement-1.png" data-lightbox="2026-ride-settlement-1">
-            <img src="resources/2026-ride-settlement-1.png" alt="사후정산 자동화 흐름도">
-        </a>
-    </div>
-    <h4>접근(How)</h4>
-    <ul>
-        <li>비용 안내 전화 대신 정산 URL을 발송해 고객이 영수증을 직접 첨부하는 흐름으로 전환</li>
-        <li>첨부된 영수증 금액을 Bedrock으로 판독해 정산 금액과 자동 대조</li>
-        <li>은행 이체 양식 엑셀을 16진수 고유값과 함께 생성하고, 안드로이드 기기로 받은 이체 완료 SMS를 그 고유값으로 자동 매칭</li>
-    </ul>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        관련 문의 전화 70% 감소 · 엑셀 수작업 제거
-    </div>
-    <div class="pg-foot">
-        <div>[라이드] 실시간 AI 콜센터 및 업무 자동화</div>
-        <div class="page-num-placeholder">페이지 4 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>코웨이</h2><span>2022.01 ~ 2024.07</span></div>
+ <div>
+  <p>휴면회원 22만 명을 일반회원 약 120만 명과 합치는 일에 참여했습니다. 서비스를 멈추지 않고 AWS DMS로 옮겼는데, 검증해 보니 2건이 맞지 않았습니다. 스냅샷을 뜬 뒤에 새로 가입한 회원이었고, 정합성에는 문제가 없음을 확인하고 마쳤습니다. <a href="#Coway-Migration"><span class="dt">자세히</span><span class="pg">5쪽</span></a></p>
+  <p>판매인이 고객 전화를 받을 때 휴대폰에 고객 정보를 띄우는 API도 만들었습니다. 700만 건 규모 DB에 복합 인덱스를 걸고 쿼리를 고쳐 <mark>응답을 0.5초 이내로</mark> 줄였습니다. Kafka로 모바일 주문 알림을 보내는 서버도 개발했습니다. <a href="#Coway-ETL"><span class="dt">자세히</span><span class="pg">5쪽</span></a></p>
+ </div>
 </section>
 
-<!--에이티링크 - 전자계약 시스템-->
-<section class="sheet" id="At-Link-Contract" data-nav-group="에이티링크" data-nav="전자계약 시스템" aria-label="Ateilink - Contract & Infra">
-    <h2>[에이티링크] 전자계약 시스템 설계 및 인프라 구축</h2>
-    <p class="muted">기간: 2024.09 ~ 2025.09 | 기술: Kotlin, Spring Boot, Svelte, GitHub Actions, Python, EC2, VPC, Sentry</p>
-
-    <!-- 1. 전자계약 자동화 -->
-    <h3 style="margin-top: 24px;">1. 분양샵 맞춤형 전자계약 자동화 시스템 설계</h3>
-    <p class="small">역할: 전체 아키텍처 설계·관리 화면 및 자동화 흐름 리딩</p>
-    <div class="img-placeholder">
-        <a href="resources/2025-atlink-1.png" data-lightbox="2025-atlink-1">
-            <img src="resources/2025-atlink-1.png" alt="이미지 설명">
-        </a>
-    </div>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>전국 400여 분양샵이 서로 다른 계약서 양식 사용</li>
-        <li>
-            <ul>
-                <li>계약서 추가 시 FE·디자이너·QA 반복 투입, 대응 지연 발생</li>
-            </ul>
-        </li>
-    </ul>
-
-    <h4>접근(How)</h4>
-    <ul>
-        <li>템플릿 편집: 매장이 HTML/텍스트 업로드 → 관리자에서 필드 설정해 템플릿 등록</li>
-        <li>PDF 자동 변환 + 기본 검증: 항목 누락·페이지 넘침 자동 체크</li>
-        <li>운영 프로세스: 작성자 → 검수자 → 배포자 역할 분리, 버전·롤백 관리</li>
-        <li>데이터 표준화: 템플릿·필드·버전·이력 테이블 설계</li>
-    </ul>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        계약서 표준화 기반 마련 및 시스템 설계 완료 (개발은 조직 이슈로 중단)
-    </div>
-    <div class="pg-foot">
-        <div>[에이티링크] 전자계약 시스템 설계 및 인프라 구축</div>
-        <div class="page-num-placeholder">페이지 5 / 14</div>
-    </div>
-</section>
-<!--에이티링크 - 인프라 구축-->
-<section class="sheet" id="At-Link-Infra" data-nav-group="에이티링크" data-nav="인프라 아키텍처" aria-label="Ateilink - Infra">
-    <!-- 2. 인프라 재설계 및 관측성 -->
-    <h3 style="margin-top: 24px;">2. 인프라 아키텍처 설계 및 구축</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>단일 서버 중심 운영으로 장애 대응·확장성 한계 존재</li>
-        <li>모니터링·로깅 체계 부재로 장애 분석 지연</li>
-        <li>수동 배포로 인한 리드타임 증가</li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2025-atlink-2.png" data-lightbox="2025-atlink-2">
-            <img src="resources/2025-atlink-2.png" alt="이미지 설명">
-        </a>
-    </div>
-    <h4>접근(How) & 성과(Result)</h4>
-    <ul>
-        <li>도메인별 컴포넌트 분리(분양샵, 경매장, 브리더, 광고, 문서 등)</li>
-        <li>GitHub Actions 기반 <strong>배포 자동화</strong>와 시크릿 분리 전략</li>
-        <li><strong>KT Cloud 폐쇄망(VPC) 구성</strong> — 보험사 연동 보안 확보</li>
-        <li><strong>모니터링</strong> 체계 구축으로 장애 대응 시간 단축</li>
-        <li>Redis 캐싱 및 S3+CDN으로 문서/정적 응답 최적화</li>
-    </ul>
-    <div class="pg-foot">
-        <div>[에이티링크] 전자계약 시스템 설계 및 인프라 구축</div>
-        <div class="page-num-placeholder">페이지 6 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>세컨신드롬</h2><span>미니창고 다락</span><br><span>2020.12 ~ 2021.12</span></div>
+ <p>사전예약, 상담 연동, 운송 거리 계산을 개발했습니다. 구독결제 정산을 안정화하고, Cafe24 서버 한 대에서 돌던 서비스를 AWS 3티어로 옮겼습니다. <a href="#2nd-Service"><span class="dt">자세히</span><span class="pg">6쪽</span></a></p>
 </section>
 
-<!--코웨이 - 회원 통합-->
-<section class="sheet" id="Coway-Migration" data-nav-group="코웨이" data-nav="휴면회원 통합" aria-label="Coway - Migration">
-    <h2>[코웨이] 통합회원/인증 프로젝트</h2>
-    <p class="muted">기간: 2023.06 ~ 2024.07 | 기술: Kotlin, Java, Spring Boot, Spring Batch, AWS DMS, Datadog</p>
-
-    <h3>휴면회원 통합</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>휴면회원 정책 변경으로 기존 22만명 휴면회원과 약 120만명 일반회원 통합 필요</li>
-    </ul>
-    <h4>접근(How)</h4>
-    <ul>
-        <li>AWS DMS로 데이터 무중단 Migration 수행</li>
-        <li>연관 테이블 고려, View 테이블 기반 Migration 계획 수립</li>
-        <li>약관 동기화·이력 기록 및 사전/사후 검증 절차 적용</li>
-        <li>트러블슈팅
-            <ul>
-                <li>실시간 회원 가입/탈퇴로 스냅샷 시점과 이관 완료 시점의 2건 차이 발생</li>
-                <li>검증 과정에서 스냅샷 이후 신규 가입 건임을 확인하고 최종 정합성 문제 없이 Migration 완료</li>
-            </ul>
-        </li>
-    </ul>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        <ul>
-            <li>22만명 규모 휴면회원 데이터 무중단 안전 통합</li>
-            <li>통합회원 일원화로 인한 인증·푸시·마케팅 연계 효율 개선</li>
-        </ul>
-    </div>
-
-    <div class="pg-foot">
-        <div>[코웨이] 통합회원/인증 프로젝트</div>
-        <div class="page-num-placeholder">페이지 7 / 14</div>
-    </div>
-</section>
-<!--코웨이 - 모바일 주문-->
-<section class="sheet" id="Coway-MobileOrder" data-nav-group="코웨이" data-nav="Kafka 앱 알림" aria-label="Coway - Mobile Order">
-    <h2>[코웨이] 디지털 전환 프로젝트</h2>
-    <p class="muted">기간: 2022.01 ~ 2022.12 | 기술: Kotlin, Java, Spring Boot, MSK(Kafka), BigQuery, FCM</p>
-    <h3>1. Kafka 기반 모바일 주문 App Push 시스템</h3>
-    <p class="small">역할: Kafka Consumer Server 개발</p>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>모바일 주문 시 실시간 알림 및 추천 판매인 연동에 대한 개발</li>
-    </ul>
-    <h4>접근(How)</h4>
-    <ul>
-        <li>MSK topic 구독 → Consumer 서버에서 이벤트 수신 → FCM Push 발송</li>
-        <li>FCM 전송을 비동기로 처리하고 콜백으로 성공/실패 이력을 기록해 재시도·모니터링에 활용</li>
-        <li>Coway SDK 및 Datadog를 통한 로그 및 메트릭 모니터링 강화</li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2022-coway-3.png" data-lightbox="2022-coway-3">
-            <img src="resources/2022-coway-3.png" alt="Kafka Push 시스템" style="width: 80%">
-        </a>
-    </div>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        <ul>
-            <li>평균 1~3초 내 Push 전달 및 메시지 누락률 감소</li>
-            <li>Datadog 대시보드로 로그 및 성능 모니터링 가능</li>
-            <li>추천 판매인 Tracking 정확도 확보 및 KPI 데이터 품질 개선</li>
-        </ul>
-    </div>
-    <div class="pg-foot">
-        <div>[코웨이] 디지털 전환 프로젝트</div>
-        <div class="page-num-placeholder">페이지 8 / 14</div>
-    </div>
-</section>
-<!--코웨이 전화알림 ETL-->
-<section class="sheet" id="Coway-ETL" data-nav-group="코웨이" data-nav="고객 정보 ETL" aria-label="Coway - ETL">
-    <h3 style="margin-top: 24px;">2. 실시간 고객 정보 제공을 위한 데이터 ETL 구축</h3>
-    <p class="small">역할: 데이터 추출 이후 데이터 로드 전략 수립 및 API 개발 </p>
-
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>판매인이 고객의 전화를 수신 시, 구독 및 계약 관련 정보 즉시 확인 가능하도록 개발</li>
-        <li>SAP 등 레거시 시스템에서 수백만 건 데이터를 안정적으로 통합하고 운영 DB에 반영</li>
-        <li>정보 지연(Latency) 없이 즉시 팝업 제공 필요</li>
-    </ul>
-    <h4>접근(How)</h4>
-    <ul>
-        <li>BigQuery → S3 CSV → DB Load 적재 전략 설계 및 개발
-            <ul>
-                <li>스케줄러(@Scheduled)기반 일일 ETL 수행</li>
-            </ul>
-        </li>
-        <li><strong>테이블 스왑(Table Swap)</strong>으로 운영 DB 부하 최소화</li>
-        <li>REST API 설계 및 제공 → 휴대폰에서 고객 정보 즉시 확인 가능</li>
-        <li>트러블 슈팅
-            <ul>
-                <li>휴대폰 수신 시 알림 정보 1~2초 지연 발생</li>
-                <li><strong>복합 인덱스 적용</strong>과 쿼리 튜닝으로 고객 정보 조회 API 응답을 0.5초 이내로 단축</li>
-            </ul>
-        </li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2022-coway-2.png" data-lightbox="2022-coway-2">
-            <img src="resources/2022-coway-2.png" alt="ETL 파이프라인">
-        </a>
-    </div>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        <ul>
-            <li>조회 API 응답 0.5초 이내로 전화 수신 시 고객 정보를 즉시 팝업 노출</li>
-            <li>테이블 스왑 전략과 쿼리 최적화로 대용량 데이터 안정적 갱신 가능</li>
-            <li>Native 앱에서 바로 사용할 수 있는 API 제공으로 사용자 경험 개선</li>
-        </ul>
-    </div>
-
-    <div class="pg-foot">
-        <div>[코웨이] 디지털 전환 프로젝트</div>
-        <div class="page-num-placeholder">페이지 9 / 14</div>
-    </div>
-</section>
-<!--코웨이 - 모바일 명함-->
-<section class="sheet" id="Coway-Card" data-nav-group="코웨이" data-nav="모바일 명함" aria-label="Coway - Card">
-    <h3 style="margin-top: 24px;">3. 모바일 명함 & 캐시 최적화</h3>
-    <div class="split-content">
-        <div class="content-left">
-            <h4>배경(Why)</h4>
-            <ul>
-                <li>수동 명함 인쇄·전달 방식과 정보 최신화 부족으로 인해 비용·시간 낭비 발생</li>
-            </ul>
-            <h4>접근(How)</h4>
-            <ul>
-                <li>스케줄러를 활용하여 외부 API 데이터를 주기적으로 수신, DB의 기존 데이터와 비교하여 <strong>변경분</strong>만 선별 -> <strong>시스템 부하 최소화</strong></li>
-                <li>트러블슈팅
-                    <ul>
-                        <li>모바일 명함 정보가 변경되면, 캐싱으로 인해 반영되지 않는 문제 발생</li>
-                        <li><code style="font-weight:700;">versionId</code>를 통한 캐싱 우회</li>
-                    </ul>
-                </li>
-            </ul>
-        </div>
-        <div class="img-placeholder content-right">
-            <a href="resources/2022-coway-1.jpeg" data-lightbox="2022-coway-1">
-                <img src="resources/2022-coway-1.jpeg" alt="모바일 명함">
-            </a>
-        </div>
-    </div>
-    <h4>성과(Result)</h4>
-    <div class="result">수동 명함 인쇄 프로세스 디지털 전환 및 비대면 영업 효율 증대</div>
-    <div class="pg-foot">
-        <div>[코웨이] 디지털 전환 프로젝트</div>
-        <div class="page-num-placeholder">페이지 10 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>기술</h2></div>
+ <p>Kotlin, Java, Spring Boot, JPA/Querydsl, MySQL, Redis, Kafka, AWS, Docker<br>모니터링은 CloudWatch, Datadog, Prometheus, Grafana</p>
 </section>
 
-<!--세컨신드롬 - 서비스-->
-<section class="sheet" id="2nd-Service" data-nav-group="세컨신드롬" data-nav="서비스 개발" aria-label="SecondSyndrome - Service">
-    <h2>[세컨신드롬] 핵심 비즈니스 기능 개발 및 개선</h2>
-    <p class="muted">기간: 2020.12 ~ 2021.12 | 기술: Java, Spring Boot, MySQL, AWS(EC2,RDS,S3,ECR), Docker</p>
-
-<!--    사전예약·쿠폰 시스템 개발-->
-    <div class="split-content">
-        <!-- 왼쪽: 제목 + 설명 -->
-        <div class="content-left">
-            <h3>사전예약·쿠폰 시스템 개발</h3>
-            <ul>
-                <li>신규 지점 오픈 때 초기 수요 확보를 위한 시스템을 설계 및 개발</li>
-                <li>사전예약 등록, 쿠폰 발급·사용, 운영툴 관리 기능을 구축</li>
-            </ul>
-            <div class="result">
-                사전예약을 통한 신규 지점 고객 계약 건 증가
-            </div>
-        </div>
-
-        <!-- 오른쪽: 이미지 2개 세로 정렬 -->
-        <div class="content-right" style="display:flex; flex-direction:column; justify-content:flex-start; gap:12px; margin-top:20px;">
-            <a href="resources/2021-dalock-5-1.webp" data-lightbox="2021-dalock-5">
-                <img src="resources/2021-dalock-5-1.webp" alt="preorder" style="width: 200px;">
-            </a>
-            <a href="resources/2021-dalock-5-2.webp" data-lightbox="2021-dalock-5">
-                <img src="resources/2021-dalock-5-2.webp" alt="preorder2" style="width: 200px;">
-            </a>
-        </div>
-    </div>
-
-    <div class="split-content">
-        <!-- 왼쪽: 제목 + 설명 -->
-        <div class="content-left">
-            <h3>상담 신청 데이터 파이프라인 구축</h3>
-            <ul>
-                <li>기존에는 상담 신청 데이터가 CS팀에 전달되지 않아 응대 지연 및 이탈 발생</li>
-                <li>배치 기반 실시간 동기화를 통해서 Zendesk 티켓 발급</li>
-            </ul>
-            <div class="result">상담 처리 속도 및 결제 전환율 향상</div>
-        </div>
-
-        <!-- 오른쪽: 이미지 2개 세로 정렬 -->
-        <div class="content-right" style="display:flex; flex-direction:column; justify-content:flex-start; gap:12px; margin-top:40px;">
-            <a href="resources/2021-dalock-4.webp" data-lightbox="2021-dalock-4">
-                <img src="resources/2021-dalock-4.webp" alt="AWS 3티어 전환 다이어그램" style="max-width:100%; width:400px;">
-            </a>
-        </div>
-    </div>
-
-    <div class="split-content">
-        <!-- 왼쪽: 제목 + 설명 -->
-        <div class="content-left">
-            <h3>네비게이션 최적길 운임 거리 연동 개발</h3>
-            <ul>
-                <li>기존 ‘직선 거리’ 방식으로 예상 운송 비용이 다르게 산출되며 고객 클레임 발생</li>
-                <li>네이버 지도 API 최적길 활용하여 실제 경로 기반 거리 계산 로직 도입</li>
-            </ul>
-            <div class="result">클레임 제거 → 고객 신뢰도 및 CS 효율성 향상</div>
-        </div>
-
-        <div class="content-right" style="display:flex; flex-direction:column; justify-content:flex-start; gap:12px; margin-top:40px;">
-            <a href="resources/2021-dalock-3.webp" data-lightbox="2021-dalock-3">
-                <img src="resources/2021-dalock-3.webp" alt="네이버 지도" style="max-width:100%; width:400px;">
-            </a>
-        </div>
-    </div>
-
-    <div class="pg-foot">
-        <div>[세컨신드롬] 핵심 비즈니스 기능 개발 및 개선</div>
-        <div class="page-num-placeholder">페이지 11 / 14</div>
-    </div>
+<section class="co">
+ <div class="side"><h2>개인 작업</h2><span>2026.04 ~ 2026.05</span></div>
+ <p>웹툰 추천 사이트 <a href="https://allwebtoon-v2.vercel.app">Allwebtoon</a>, 감정일기 <a href="https://mindmood.co.kr">MindMood</a>, PC방 좌석 예약 <a href="https://pcria-v3.vercel.app">PCria</a></p>
 </section>
-<!--세컨신드롬 - 인프라 및 안정화-->
-<section class="sheet" id="2nd-Infra" data-nav-group="세컨신드롬" data-nav="인프라·정산 안정화" aria-label="SecondSyndrome - Infra">
-    <h2>[세컨신드롬] 인프라 구축 및 핵심 비즈니스 기능 안정화</h2>
-    <p class="muted">기간: 2020.12 ~ 2021.12 | 기술: Java, Spring Boot, MySQL, AWS(EC2,RDS,S3,ECR), Docker</p>
-
-    <h3>구독결제 정산 시스템 안정화</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>정산 시스템 오류로 DB·CS·계약 데이터 불일치</li>
-        <li>비효율적 O(n²) 반복으로 성능 저하</li>
-        <li>지속적 OOM 발생으로 인한 서버 불안정</li>
-    </ul>
-    <h4>성과(Result)</h4>
-    <div class="result">
-        정산 데이터 정합성 확보 / 정산 작업 시 성능 부하 및 장애 해결 완료
-    </div>
-
-    <h3 style="margin-top: 24px;">Legacy 웹호스팅 환경 → AWS 기반 3티어 아키텍처 & 메시징 모듈 고도화</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>모든 구성요소가 단일 Cafe24 서버에 집중되어 있어서 개선 결정</li>
-        <li>DB Polling 기반 설치형 메시징 모듈이 지연·부하 문제를 지속적으로 유발</li>
-    </ul>
-    <div class="img-placeholder">
-        <a href="resources/2021-dalock-1.webp" data-lightbox="2021-dalock-1">
-            <img src="resources/2021-dalock-1.webp" alt="AWS 3티어 전환 다이어그램">
-        </a>
-    </div>
-    <h4>접근(How) & 성과(Result)</h4>
-    <ul>
-        <li>단일 서버 구조에서 발생하던 자원 경합과 안정성 문제를 해소, RDS Replica 기반 읽기 부하 분산 및 고가용성 확보</li>
-        <li>설치형 메시징 모듈을 RestAPI 기반 서비스로 전환하여 결합도 감소</li>
-        <li>Spring Boot 전환과 FE/BE 분리를 통해 유지보수성과 개발 속도 향상</li>
-    </ul>
-    <div class="pg-foot">
-        <div>[세컨신드롬] 인프라 구축 및 핵심 비즈니스 기능 안정화</div>
-        <div class="page-num-placeholder">페이지 12 / 14</div>
-    </div>
+<div class="part" id="ride">
+<h2 class="firm">라이드(주)<span>2026.01 ~ 재직 중</span></h2>
+<section class="co" id="Ride-CTI">
+ <div class="side"><b>기간</b>2026.08 ~ 진행 중<b>맡은 일</b>CTI 전체 아키텍처 설계<br>Telephony, Core, Media-Relay, 인프라 구축<br>상담원 콘솔과 SDK 설계<b>기술</b>Kotlin, Spring Boot, Asterisk, Python, Amazon Transcribe, Bedrock, Polly, SQS, EC2</div>
+ <div>
+  <h3 class="main">실시간 AI 콜센터</h3>
+  <p>연 수천만 원대 임대료를 내던 상용 AICC를 대신할 콜센터입니다. 손으로 적던 상담 내용은 자동으로 남기고, 끊겨 있던 ERP와도 이어지게 만들고 있습니다. 전체 구성도는 <a href="#top">첫 쪽</a>에 있습니다.</p>
+  <table>
+   <caption>통화 한 건이 지나가는 길</caption>
+   <tr><th>전화가 오면</th><td>인입번호에 맞는 IVR을 틀고 센터별 큐로 나눕니다.</td><td>Telephony, Core</td></tr>
+   <tr><th>통화하는 동안</th><td>상담원과 고객의 음성을 따로 받아, 누가 한 말인지 구분된 자막을 보여줍니다.</td><td>Media-Relay, Transcribe</td></tr>
+   <tr><th>통화가 끝나면</th><td>요약 작업을 큐에 넣고, 요약이 나오면 저장합니다.</td><td>Core, SQS, Bedrock</td></tr>
+  </table>
+  <h3>서버를 셋으로 나눈 이유</h3>
+  <p>서버를 배포할 때마다 통화 음질이 나빠지면 안 됩니다. 그래서 전화를 받는 Telephony, 음성을 넘기는 Media-Relay, 업무를 처리하는 Core를 떼어 놓고 Blue/Green으로 무중단 배포합니다.</p>
+  <h3>배포 중에 끝난 통화</h3>
+  <p>통화가 끝나는 순간 서버가 교체되고 있으면 요약이 사라질 수 있습니다. 통화 종료 시 요약 작업을 먼저 SQS에 쌓아, 배포가 끝난 뒤에도 이어서 처리하게 했습니다.</p>
+  <h3>운영자가 직접 고치는 IVR</h3>
+  <p>IVR 시나리오는 노드와 연결선으로 그리는 편집기를 만들어 관리자가 직접 바꿀 수 있습니다. 게시할 때마다 버전이 남아 되돌릴 수 있고, 안내 멘트를 고치면 음성 합성(Polly)부터 배포까지 자동으로 이어집니다.</p>
+  <h3>ERP 안에서 받는 전화</h3>
+  <p>자막과 통화 제어 버튼을 iframe SDK로 만들어, 기존 ERP 화면에 그대로 넣을 수 있게 했습니다. 녹취, 자막, 요약은 서울 리전에서만 처리합니다.</p>
+  <p class="now">현재 개발 환경에서 IVR, 큐 분배, 녹취, 실시간 자막, 자동 요약까지 전 구간이 동작합니다.</p>
+ </div>
 </section>
 
-<!--사이드 프로젝트 1-->
-<section class="sheet" id="side-project-1" data-nav-group="사이드 프로젝트" data-nav="AllWebtoon · MindMood" aria-label="SideProject - 1">
-    <h2>2026 사이드 프로젝트</h2>
-    <p class="muted">기간: 2026.04 ~ 2026.05 | 기술: Claude Code, React, Next.js, Supabase, Vercel</p>
-
-    <h3>AllWebtoon(<a href="https://allwebtoon-v2.vercel.app" target="_blank" style="color: #007bff;">바로가기</a>)</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>Servlet 기반 레거시 프로젝트를 최신 모던 웹 스택 기반의 아키텍처로 마이그레이션</li>
-        <li>Next.js 및 Supabase 기반 Serverless 환경 구축 및 SSR/ISR 중심의 렌더링 최적화</li>
-        <li>Claude Code 등 AI 엔지니어링 도구를 워크플로우에 통합하여 개발 생산성 극대화</li>
-        <div class="img-placeholder" style="width: 50%;">
-            <a href="resources/2026-allwebtoon-1.png" data-lightbox="2026-allwebtoon-1">
-                <img src="resources/2026-allwebtoon-1.png" alt="allwebtoon site">
-            </a>
-        </div>
-    </ul>
-
-    <h3 style="margin-top: 24px;">MindMood(<a href="https://mindmood.co.kr" target="_blank" style="color: #007bff;">바로가기</a>)</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>캘린더 기반의 일기 작성 기능과 개인의 감정 통계 및 추이 분석 대시보드를 제공하는 AI 감정 트래킹 웹 서비스</li>
-        <li>Next.js 및 Supabase 기반 Serverless 환경 구축 및 SSR/ISR 중심의 렌더링 최적화</li>
-        <li>Claude Code 등 AI 엔지니어링 도구를 워크플로우에 통합하여 개발 생산성 극대화</li>
-        <div class="img-placeholder" style="width: 50%;">
-            <a href="resources/2026-mindmood-1.png" data-lightbox="2026-mindmood-1">
-                <img src="resources/2026-mindmood-1.png" alt="mindmood site">
-            </a>
-        </div>
-    </ul>
-    <div class="pg-foot">
-        <div>사이드 프로젝트</div>
-        <div class="page-num-placeholder">페이지 13 / 14</div>
-    </div>
+<section class="co" id="Ride-Settlement">
+ <div class="side"><b>기간</b>2026.04 ~ 2026.06<b>맡은 일</b>전체 설계 및 개발<b>기술</b>Kotlin, Spring Boot, Amazon Bedrock(Claude Sonnet), Android SMS 연동</div>
+ <div>
+  <h3 class="main">법정검사 사후정산</h3>
+  <p>비용은 전화로 안내하고, 견적서는 눈으로 읽어 옮기고, 정산은 엑셀로 맞추던 업무였습니다. 세 단계를 하나의 흐름으로 이었습니다.</p>
+ </div>
+ <figure tabindex="0"><img src="img/ride-settlement.png" alt="고객이 정산 URL로 영수증을 올리면 Bedrock이 금액을 읽고, 이체 양식의 고유값과 은행 SMS를 대조하는 흐름도"><figcaption>정산 흐름. 이체는 담당자가 하고, 앞뒤의 대조는 시스템이 합니다.</figcaption></figure>
+ <div class="rest">
+  <h3>전화 대신 URL</h3>
+  <p>고객에게 정산 URL을 보내고, 고객이 거기에 영수증을 직접 첨부합니다. 첨부된 영수증의 금액은 Bedrock으로 읽어 정산 금액과 자동으로 대조합니다.</p>
+  <h3>이체가 끝났는지 확인하는 방법</h3>
+  <p>은행 이체 양식 엑셀을 만들 때 건마다 16진수 고유값을 넣었습니다. 이체가 끝나면 은행에서 오는 SMS를 안드로이드 기기로 받고, 그 안의 고유값으로 어느 건인지 찾아 자동으로 맞춥니다.</p>
+  <p class="now"><mark>관련 문의 전화가 70% 줄었고</mark> 엑셀 수작업이 없어졌습니다.</p>
+ </div>
 </section>
-<!--사이드 프로젝트 2-->
-<section class="sheet" id="side-project-2" data-nav-group="사이드 프로젝트" data-nav="PCria" aria-label="SideProject - 2">
-    <h2>2026 사이드 프로젝트</h2>
-    <p class="muted">기간: 2026.04 ~ 2026.05 | 기술: Claude Code, React, Next.js, Supabase, Vercel</p>
-
-    <h3>PCria(<a href="https://pcria-v3.vercel.app" target="_blank" style="color: #007bff;">바로가기</a>)</h3>
-    <h4>배경(Why)</h4>
-    <ul>
-        <li>실시간 좌석 예약, 시간 충전 및 보유 시간 연동 음식 주문 기능을 제공하는 PC방 통합 관리 플랫폼 웹 서비스</li>
-        <li>Spring Framework 기반 레거시 프로젝트를 최신 모던 웹 스택 기반의 아키텍처로 마이그레이션</li>
-        <li>Next.js 및 Supabase 기반 Serverless 환경 구축 및 SSR/ISR 중심의 렌더링 최적화</li>
-        <li>Claude Code 등 AI 엔지니어링 도구를 워크플로우에 통합하여 개발 생산성 극대화</li>
-        <div class="img-placeholder" style="width: 50%;">
-            <a href="resources/2026-pcria-1.png" data-lightbox="2026-pcria-1">
-                <img src="resources/2026-pcria-1.png" alt="pcria site">
-            </a>
-        </div>
-    </ul>
-    <div class="pg-foot">
-        <div>사이드 프로젝트</div>
-        <div class="page-num-placeholder">페이지 14 / 14</div>
-    </div>
+<section class="co np" id="Ride-Groupware">
+ <div class="side"><b>기간</b>2026.11 ~ 진행 중<b>맡은 일</b>서버 기본 구조, 인증, 배포 구성<br>결재, 근태, 인사, 총무, 자금, 게시판, 위키의 서버와 웹 화면<br>기존 결재 문서와 노션 자료 이관<b>동료가 맡은 일</b>메신저, 메일, 앱, 계약<b>기술</b>Kotlin, Spring Boot, Spring Modulith, JPA/Querydsl, MySQL, Redis(Valkey), React, TypeScript, Yjs, Playwright, AWS(ECS Fargate, RDS, S3, CloudFront), GitHub Actions</div>
+ <div>
+  <h3 class="main">사내 그룹웨어</h3>
+  <p>결재는 외부 그룹웨어, 문서와 회의록은 노션처럼 업무마다 쓰는 솔루션이 달랐습니다. 이를 하나로 모으고 솔루션 비용을 줄이며, 각 사업부의 ERP와도 잇기 위해 직접 만들기로 했습니다. 지금은 결재가 끝나면 휴가는 근태에, 지출은 자금의 지급 목록에 바로 반영됩니다. ERP 연동은 다음 단계로 잡혀 있습니다.</p>
+  <h3>서버를 나누지 않고 모듈로 나눈 이유</h3>
+  <p>적은 인원이 운영하기에 마이크로서비스는 무거웠습니다. 그렇다고 경계 없이 한 덩어리로 만들면 결재와 근태가 서로의 테이블을 읽기 시작해 나중에 떼어 내기 어렵습니다. 그래서 배포는 하나로 하되 업무별로 모듈을 나누고, 다른 모듈의 내부를 가져다 쓰면 테스트가 실패하게 했습니다.</p>
+  <p>결재 모듈은 휴가나 지출을 모릅니다. 결재가 끝났다는 이벤트만 내고, 근태와 자금이 받아서 처리합니다. 실패한 이벤트는 기록에 남아 예약 작업 서버가 다시 보내므로, 받는 쪽은 두 번 받아도 결과가 같도록 만들었습니다.</p>
+ </div>
+ <figure tabindex="0" class="p110"><svg viewBox="0 0 700 200" role="img" aria-label="결재 모듈이 완료 이벤트를 내면 근태와 자금 모듈이 받아 처리하고, 실패한 이벤트는 예약 작업 서버가 다시 보낸다">
+  <defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="#6b7280"/></marker></defs>
+  <g fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#ar)"><path d="M170 46H268"/><path d="M430 46H528"/><path d="M480 46V166H528"/><path d="M350 134V80" stroke-dasharray="5 4"/></g>
+  <g stroke-width="1.5" fill="#fff" stroke="#adb5bd"><rect x="270" y="14" width="160" height="64"/><rect x="270" y="134" width="160" height="64"/></g>
+  <g stroke-width="2" fill="#f1f6ff" stroke="#0b7bff"><rect x="1" y="14" width="169" height="64"/><rect x="530" y="14" width="169" height="64"/><rect x="530" y="134" width="169" height="64"/></g>
+  <g text-anchor="middle" font-size="17" font-weight="700" fill="#1b1d20"><text x="85" y="52">결재</text><text x="350" y="52">이벤트 기록</text><text x="350" y="172">예약 작업 서버</text><text x="614" y="42">근태</text><text x="614" y="162">자금</text></g>
+  <g text-anchor="middle" font-size="14" fill="#5d636b"><text x="614" y="64">휴가 반영</text><text x="614" y="184">지급 목록 반영</text><text x="219" y="37">결재 완료</text><text x="281" y="111">실패하면 재전송</text></g>
+ </svg><figcaption>결재가 끝난 뒤의 흐름. 파란 테두리가 업무 모듈입니다.</figcaption></figure>
+ <div class="rest">
+  <h3>자주 바뀌는 결재 양식과 전결 규정</h3>
+  <p>양식이 30개가 넘고 기획도 계속 바뀌고 있었습니다. 양식의 항목과 결재선을 코드가 아니라 데이터로 두어 관리자가 화면에서 고칠 수 있게 했습니다. 문서는 올릴 당시의 버전을 가리키므로, 예전 문서는 예전 모습 그대로 보입니다.</p>
+  <p>결재선은 조직도와 금액 구간으로 자동 계산합니다. 부서장이 비어 있거나, 기안자가 결재자 본인이거나, 한 사람이 두 자리를 맡는 경우가 까다로웠습니다. 경우마다 규칙을 정해 테스트로 남겼고, 왜 이 사람이 결재자인지도 화면에 보여 줍니다.</p>
+  <h3>여럿이 함께 고치는 회의록</h3>
+  <p>동시 편집에는 Yjs를 썼는데, JVM에서 쓸 만한 구현이 없었습니다. 그래서 서버는 문서를 해석하지 않고 편집 조각을 저장하고 전달하는 일만 합니다. 조각이 많이 쌓이면 편집 중인 브라우저에 합치기를 맡기고 결과만 돌려받습니다.</p>
+  <h3>개발 서버에서만 나던 Redis 오류</h3>
+  <p>개발 서버의 Redis는 클러스터 방식이라 한 명령에서 쓰는 키가 같은 슬롯에 있어야 하는데, 로그인 토큰 관련 키가 흩어져 있었습니다. 계정별 키가 같은 슬롯에 놓이도록 이름 규칙을 바꿨습니다. 테스트용 Redis도 클러스터 방식으로 바꿔, 같은 문제가 배포 전에 드러나게 했습니다.</p>
+  <h3>기존 결재 문서 옮기기</h3>
+  <p>외부 그룹웨어에 있던 약 4년 치 결재 문서와 첨부를 옮겼습니다. 기간을 반년씩 끊어 넣고 이미 넣은 문서는 건너뛰게 해, 중간에 멈춰도 다시 돌릴 수 있습니다.</p>
+  <h3>권한에 따라 다르게 보이는 문서</h3>
+  <p>결재 문서는 기안자와 결재선, 참조, 같은 부서처럼 관련된 사람에게만 보입니다. 사직서나 휴직 신청처럼 민감한 양식은 같은 부서에도 보이지 않게 했고, 관리자가 열어 보면 기록이 남습니다.</p>
+  <p class="now">현재 직원들이 업무에 쓰고 있고, 기능을 계속 더하고 있습니다. 개발에는 Claude Code를 썼습니다.</p>
+ </div>
 </section>
+</div>
 
-<script>
-    /* 페이지 수 & 번호 자동 채우기 (DOM 로드 시) */
-    document.addEventListener('DOMContentLoaded', function(){
-        const sheets = Array.from(document.querySelectorAll('.sheet'));
-        const total = sheets.length;
-        // 총 페이지 수를 계산하고, 각 페이지 번호를 업데이트합니다.
-        sheets.forEach((s, idx) => {
-            const el = s.querySelector('.page-num-placeholder');
-            // '페이지 N / T' 형식으로 업데이트
-            if(el) el.textContent = `페이지 ${idx+1} / ${total}`;
-        });
-    });
+<div class="part" id="atlink">
+<h2 class="firm">에이티링크<span>펫링크, 2024.09 ~ 2025.09</span></h2>
+<section class="co" id="At-Link-Contract">
+ <div class="side"><b>기간</b>2025.03 ~ 2025.09<b>맡은 일</b>전체 아키텍처 설계<br>관리 화면과 자동화 흐름 리딩<b>기술</b>Kotlin, Spring Boot, Svelte, Python</div>
+ <div>
+  <h3 class="main">분양샵 전자계약 설계</h3>
+  <p>전국 400여 분양샵이 저마다 다른 계약서를 쓰고 있었습니다. 양식이 하나 늘 때마다 프론트엔드, 디자이너, QA가 다시 붙어야 해서 대응이 늦었습니다.</p>
+ </div>
+ <figure tabindex="0" class="p120"><img src="img/atlink-contract.png" alt="서로 다른 분양 계약서 양식 네 가지"><figcaption>분양샵에서 쓰던 계약서. 항목도 배치도 모두 다릅니다.</figcaption></figure>
+ <div class="rest">
+  <p>개발자가 양식을 만드는 대신, 매장이 HTML이나 텍스트로 올리면 관리자가 입력 항목을 지정해 템플릿으로 등록하는 구조로 설계했습니다. PDF로 바꿀 때 빠진 항목이나 페이지 넘침은 자동으로 검사합니다. 작성, 검수, 배포 역할을 나누고 버전과 되돌리기를 두었습니다.</p>
+  <p class="now">템플릿, 필드, 버전, 이력 테이블까지 설계를 마쳤습니다. 개발은 조직 이슈로 중단됐습니다.</p>
+ </div>
+</section>
+<section class="co" id="At-Link-Infra">
+ <div class="side"><b>기간</b>2024.11 ~ 2025.09<b>맡은 일</b>인프라 설계와 구축<b>기술</b>GitHub Actions, EC2, VPC, Redis, S3, CDN, Sentry</div>
+ <div>
+  <h3 class="main">서버 분리와 배포 자동화</h3>
+  <p>서버 한 대가 모든 서비스를 맡고 있었고, 배포는 손으로 했습니다. 로그와 모니터링이 없어 장애가 나면 원인을 찾는 데도 오래 걸렸습니다.</p>
+  <p>분양샵, 경매장, 브리더, 광고, 문서처럼 도메인별로 서버를 나눴습니다. 배포는 GitHub Actions로 자동화하고 시크릿을 분리했습니다. 보험사 연동은 보안 때문에 KT Cloud 폐쇄망에 따로 두었습니다.</p>
+ </div>
+ <figure tabindex="0" class="p130"><img src="img/atlink-infra.png" alt="AWS의 도메인별 서버와 KT Cloud 보험 서버, Slack으로 이어지는 모니터링 구성도"><figcaption>나눈 뒤의 구성도. 인프라 임계값과 에러 로그는 Slack으로 모입니다.</figcaption></figure>
+ <div class="rest"><p>자주 읽는 데이터는 Redis에 캐싱하고, 문서와 정적 파일은 S3와 CDN으로 내보냈습니다.</p></div>
+</section>
+</div>
 
-    /* 페이지 이동 리모컨: data-nav가 붙은 sheet로 목차를 만들고 현재 페이지를 표시 */
-    document.addEventListener('DOMContentLoaded', () => {
-        const sheets = Array.from(document.querySelectorAll('.sheet[data-nav]'));
-        if (!sheets.length) return;
+<div class="part" id="coway">
+<h2 class="firm">코웨이<span>2022.01 ~ 2024.07</span></h2>
+<section class="co" id="Coway-Migration">
+ <div class="side"><b>기간</b>2024.01 ~ 2024.03<br>(통합회원/인증 프로젝트 2023.06 ~ 2024.07)<b>맡은 일</b>회원 통합 개발<b>기술</b>Kotlin, Java, Spring Boot, Spring Batch, AWS DMS, Datadog</div>
+ <div>
+  <h3 class="main">휴면회원 통합</h3>
+  <p>휴면회원 정책이 바뀌면서, 따로 보관하던 휴면회원 22만 명을 일반회원 약 120만 명과 합쳐야 했습니다. 서비스를 멈출 수 없어 AWS DMS로 운영 중에 옮겼습니다.</p>
+  <h3>옮기기 전에</h3>
+  <p>회원 테이블만 옮기면 끝나는 일이 아니어서, 연관 테이블까지 함께 보고 View 테이블을 기준으로 이관 계획을 세웠습니다. 약관 동의 상태를 맞추고 이력을 남겼으며, 이관 전후의 검증 절차를 정해 두었습니다.</p>
+  <h3>맞지 않던 2건</h3>
+  <p>이관이 끝나고 세어 보니 2건이 달랐습니다. 이관하는 동안에도 가입과 탈퇴가 계속 일어나고 있었기 때문입니다. 스냅샷 이후에 새로 가입한 건임을 확인했고, 정합성 문제 없이 마무리했습니다.</p>
+  <p class="now">22만 명을 무중단으로 통합했습니다. 회원이 하나로 합쳐져 인증, 푸시, 마케팅도 한 기준으로 연결됩니다.</p>
+ </div>
+</section>
+<section class="co" id="Coway-ETL">
+ <div class="side"><b>기간</b>2022.09 ~ 2022.10<b>맡은 일</b>데이터 적재 전략 수립, API 개발<b>기술</b>Kotlin, Java, Spring Boot, BigQuery, S3</div>
+ <div>
+  <h3 class="main">전화가 오면 뜨는 고객 정보</h3>
+  <p>판매인이 고객 전화를 받는 순간 구독과 계약 정보를 휴대폰에 띄우는 기능입니다. SAP 같은 레거시 시스템의 데이터 수백만 건을 매일 운영 DB로 가져와야 했습니다.</p>
+ </div>
+ <figure tabindex="0" class="p95"><img src="img/coway-etl.png" alt="SAP, BigQuery, S3, 백엔드, RDS로 이어지는 ETL 구성도"><figcaption>전화 알림 ETL 구성도</figcaption></figure>
+ <div class="rest">
+  <p>BigQuery에서 S3로 CSV를 내려받아 하루 한 번 DB에 적재합니다. 새 테이블에 먼저 채운 뒤 기존 테이블과 바꾸는 방식(Table Swap)으로 운영 DB의 부담을 줄였습니다.</p>
+  <p>처음에는 알림 정보가 1~2초 늦게 떴습니다. 700만 건 규모의 DB에 복합 인덱스를 걸고 쿼리를 고쳐 <mark>API 응답을 0.5초 이내로</mark> 줄였습니다.</p>
+ </div>
+</section>
+<section class="co" id="Coway-MobileOrder">
+ <div class="side"><b>기간</b>2022.11 ~ 2022.12<b>맡은 일</b>Kafka Consumer 서버 개발, FCM과 모니터링 연동<b>기술</b>Kotlin, Java, Spring Boot, MSK(Kafka), FCM, Datadog</div>
+ <div>
+  <h3 class="main">모바일 주문 앱 알림</h3>
+  <p>모바일 주문이 들어오면 앱으로 바로 알리고 추천 판매인과 연결하는 기능입니다. MSK 토픽을 구독하는 Consumer 서버를 만들어 FCM으로 푸시를 보냈고, 평균 1~3초 안에 전달됐습니다.</p>
+  <p>FCM 전송은 비동기로 처리하고, 콜백으로 받은 성공과 실패를 기록해 재시도와 모니터링에 썼습니다. 로그와 메트릭은 Datadog 대시보드에서 봅니다.</p>
+ </div>
+ <figure tabindex="0" class="p80"><img src="img/coway-kafka.png" alt="API 서버와 Kafka Producer, MSK, Consumer, FCM, Datadog으로 이어지는 구성도"><figcaption>Kafka 알림 구성도</figcaption></figure>
+</section>
+<section class="co" id="Coway-Card">
+ <div class="side"><b>기간</b>2022.06 ~ 2022.08<b>맡은 일</b>백엔드 개발</div>
+ <div class="with">
+  <div><h3>모바일 명함</h3>
+  <p>종이 명함을 대신하는 판매인용 모바일 명함입니다. 외부 API에서 받은 판매인 정보를 DB와 비교해 바뀐 것만 반영했습니다. 정보를 바꿔도 캐시 때문에 옛 명함이 보이는 문제는 <code>versionId</code>로 캐시를 우회해 해결했습니다.</p></div>
+  <img src="img/coway-card.jpg" alt="코웨이 모바일 명함 화면">
+ </div>
+</section>
+</div>
 
-        const nav = document.createElement('nav');
-        nav.className = 'page-nav';
-        nav.setAttribute('aria-label', '페이지 이동');
+<div class="part" id="dalock">
+<h2 class="firm">세컨신드롬<span>미니창고 다락, 2020.12 ~ 2021.12</span></h2>
+<section class="co" id="2nd-Infra">
+ <div class="side"><b>맡은 일</b>백엔드 개발<b>기술</b>Java, Spring Boot, MySQL, Docker, AWS(EC2, RDS, S3, ECR)</div>
+ <div>
+  <h3 class="main">Cafe24 서버 한 대에서 AWS로</h3>
+  <p>API 서버와 DB, 메시지 발송까지 Cafe24 서버 한 대에서 돌고 있었습니다. 프론트엔드와 백엔드를 나누고 Spring Boot로 바꾸면서 AWS 3티어 구조로 옮겼습니다. RDS Replica를 두어 읽기 부하도 나눴습니다.</p>
+ </div>
+ <figure tabindex="0" class="p110"><img src="img/dalock-aws.png" alt="Cafe24 단일 서버에서 AWS 3티어 구조로 바꾼 전후 구성도"><figcaption>옮기기 전과 후</figcaption></figure>
+ <div class="rest">
+  <h3>메시지 발송</h3>
+  <p>설치형 모듈이 DB를 계속 조회하며 보내는 방식이라 지연과 부하가 잦았습니다. REST API로 바로 보내는 서비스로 바꿨습니다.</p>
+  <h3>구독결제 정산</h3>
+  <p>정산 오류로 DB와 CS, 계약 데이터가 서로 맞지 않았습니다. O(n²) 반복으로 느렸고 메모리 부족(OOM)으로 서버도 자주 불안정했습니다. 정산 데이터의 정합성을 확보하고, 정산할 때 생기던 부하와 장애를 해결했습니다.</p>
+ </div>
+</section>
+<section class="co" id="2nd-Service">
+ <div class="side"><b>맡은 일</b>백엔드 개발</div>
+ <div>
+  <h3 class="main">서비스 개발</h3>
+  <h3>운송 거리 계산</h3>
+  <p>운송 비용을 직선거리로 어림하다 보니 실제 비용과 달라 고객 클레임이 있었습니다. 네이버 지도 API의 최적 경로를 받아 실제 이동 거리로 계산하도록 바꿨습니다.</p>
+ </div>
+ <figure tabindex="0" class="p110 map"><img src="img/dalock-map.jpg" alt="같은 출발지와 도착지의 직선거리와 실제 이동 경로를 비교한 지도"><figcaption>같은 구간의 직선거리(분홍)와 실제 경로(초록)</figcaption></figure>
+ <div class="rest">
+  <h3>상담 신청 연동</h3>
+  <p>상담 신청이 CS팀에 전달되지 않아 응대가 늦고 고객이 떠나는 일이 있었습니다. 신청 데이터를 배치로 읽어 Zendesk 티켓을 자동으로 만들었습니다.</p>
+  <img class="inl" src="img/dalock-zendesk.png" alt="Spring Boot가 저장한 상담 신청을 Python이 읽어 Zendesk로 보내는 구성도">
+  <h3>사전예약과 쿠폰</h3>
+  <p>새 지점을 열 때 초기 고객을 모으기 위한 기능입니다. 사전예약 등록부터 쿠폰 발급과 사용, 운영툴까지 설계하고 개발했습니다.</p>
+  <img class="inl sm" src="img/dalock-coupon.jpg" alt="사전예약 알림 신청자 혜택 안내 화면">
+ </div>
+</section>
+</div>
 
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'page-nav-toggle';
-        toggle.innerHTML = '<span>목차</span><span class="nav-arrow"></span>';
-        nav.appendChild(toggle);
-
-        const list = document.createElement('ol');
-        const links = new Map();
-        let prevGroup = null;
-        sheets.forEach((s, idx) => {
-            const group = s.dataset.navGroup || null;
-            if (group && group !== prevGroup) {
-                const g = document.createElement('li');
-                g.className = 'nav-group';
-                g.textContent = group;
-                list.appendChild(g);
-            }
-            prevGroup = group;
-
-            const li = document.createElement('li');
-            const a = document.createElement('a');
-            a.href = '#' + s.id;
-            a.innerHTML = `<span class="nav-num">${idx + 1}</span>${s.dataset.nav}`;
-            li.appendChild(a);
-            list.appendChild(li);
-            links.set(s, a);
-        });
-        nav.appendChild(list);
-        document.body.appendChild(nav);
-
-        // 좁은 화면에서는 본문을 가리지 않도록 접힌 상태로 시작
-        const setCollapsed = (v) => {
-            nav.classList.toggle('collapsed', v);
-            toggle.querySelector('.nav-arrow').textContent = v ? '▸' : '▾';
-            toggle.setAttribute('aria-expanded', String(!v));
-        };
-        setCollapsed(window.innerWidth < 1360);
-        toggle.addEventListener('click', () => setCollapsed(!nav.classList.contains('collapsed')));
-        list.addEventListener('click', (e) => {
-            if (e.target.closest('a') && window.innerWidth < 1360) setCollapsed(true);
-        });
-
-        // 화면 가운데를 지나는 sheet를 현재 페이지로 표시
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (!entry.isIntersecting) return;
-                links.forEach((a) => a.classList.remove('active'));
-                links.get(entry.target).classList.add('active');
-            });
-        }, { rootMargin: '-50% 0px -50% 0px' });
-        sheets.forEach((s) => observer.observe(s));
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-        const lightboxOverlay = document.createElement('div');
-        lightboxOverlay.classList.add('lightbox-overlay');
-        document.body.appendChild(lightboxOverlay);
-
-        const lightboxContent = document.createElement('div');
-        lightboxContent.classList.add('lightbox-content');
-        lightboxOverlay.appendChild(lightboxContent);
-
-        const currentImage = document.createElement('img');
-        const imageCaption = document.createElement('p');
-        imageCaption.classList.add('caption');
-
-        const closeButton = document.createElement('button');
-        closeButton.classList.add('lightbox-close');
-        closeButton.innerHTML = '&times;';
-        lightboxOverlay.appendChild(closeButton);
-
-        const prevButton = createNavButton('prev', '&#10094;');
-        const nextButton = createNavButton('next', '&#10095;');
-        lightboxOverlay.appendChild(prevButton);
-        lightboxOverlay.appendChild(nextButton);
-
-        lightboxContent.appendChild(currentImage);
-        lightboxContent.appendChild(imageCaption);
-
-        let currentGroup = [];
-        let currentIndex = -1;
-
-        function createNavButton(direction, icon) {
-            const button = document.createElement('button');
-            button.classList.add('lightbox-nav', direction);
-            button.innerHTML = icon;
-            return button;
-        }
-
-        function updateImage(index) {
-            if (index >= 0 && index < currentGroup.length) {
-                const link = currentGroup[index];
-                const largeImageSrc = link.getAttribute('href');
-                const captionText = link.getAttribute('title') || '';
-
-                currentImage.src = largeImageSrc;
-                imageCaption.textContent = captionText;
-                currentIndex = index;
-
-                // 그룹이 하나일 때는 화살표 숨기기
-                if (currentGroup.length <= 1) {
-                    prevButton.style.display = 'none';
-                    nextButton.style.display = 'none';
-                } else {
-                    prevButton.style.display = (currentIndex === 0) ? 'none' : 'block';
-                    nextButton.style.display = (currentIndex === currentGroup.length - 1) ? 'none' : 'block';
-                }
-            }
-        }
-
-        function openLightbox(groupName, link) {
-            currentGroup = Array.from(document.querySelectorAll(`[data-lightbox="${groupName}"]`));
-            const initialIndex = currentGroup.indexOf(link);
-            updateImage(initialIndex);
-            lightboxOverlay.classList.add('active');
-        }
-
-        function navigate(direction) {
-            const newIndex = currentIndex + direction;
-            if (newIndex >= 0 && newIndex < currentGroup.length) {
-                updateImage(newIndex);
-            }
-        }
-
-        // 이벤트 리스너 설정
-        document.querySelectorAll('[data-lightbox]').forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                const groupName = link.getAttribute('data-lightbox');
-                openLightbox(groupName, link);
-            });
-        });
-
-        closeButton.addEventListener('click', () => lightboxOverlay.classList.remove('active'));
-        lightboxOverlay.addEventListener('click', (e) => {
-            if (e.target === lightboxOverlay) { // 오버레이 자체를 클릭했을 때만 닫기
-                lightboxOverlay.classList.remove('active');
-            }
-        });
-
-        prevButton.addEventListener('click', () => navigate(-1));
-        nextButton.addEventListener('click', () => navigate(1));
-    });
-</script>
-
+<div class="part" id="side">
+<h2 class="firm">개인 작업<span>2026.04 ~ 2026.05</span></h2>
+<section class="co" id="side-project-1">
+ <div class="side"><b>맡은 일</b>전체 설계 및 개발<b>기술</b>Next.js, React, Supabase, Vercel, Claude Code</div>
+ <div>
+  <p>Servlet과 Spring 기반이던 프로젝트 두 개를 Next.js와 Supabase로 다시 만들고, 감정일기 서비스를 하나 새로 만들었습니다. 개발에는 Claude Code를 썼습니다.</p>
+  <h3><a href="https://allwebtoon-v2.vercel.app">Allwebtoon</a> <small>2026.04 ~ 2026.05</small></h3>
+  <p>웹툰을 모아 보고 추천받는 사이트입니다.</p>
+  <img class="inl shot" src="img/allwebtoon.png" alt="Allwebtoon 화면">
+  <h3><a href="https://mindmood.co.kr">MindMood</a> <small>2026.04</small></h3>
+  <p>달력에 일기를 쓰면 감정 통계와 추이를 보여줍니다.</p>
+  <img class="inl shot" src="img/mindmood.png" alt="MindMood 화면">
+  <h3><a href="https://pcria-v3.vercel.app">PCria</a> <small>2026.04</small></h3>
+  <p>PC방 좌석을 예약하고 시간을 충전하고, 남은 시간으로 음식을 주문합니다.</p>
+  <img class="inl shot" src="img/pcria.png" alt="PCria 화면">
+ </div>
+</section>
+</div>
+<p class="up"><a href="#top">처음으로</a></p>
+</main>
+<script>{
+const T=[...document.querySelectorAll('.toc a')],B=[...document.querySelectorAll('.bar a')],bar=document.querySelector('.bar');
+const el=a=>document.getElementById(a.hash.slice(1));
+let last;
+const pick=L=>{
+ if(scrollY<80)return L[0];
+ if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)return L[L.length-1];
+ return L.filter(a=>el(a).getBoundingClientRect().top<=140).pop()||L[0]};
+const mark=()=>{
+ for(const L of [T,B]){const on=pick(L);L.forEach(a=>a===on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))
+  if(L===B&&on!==last){last=on;bar.scrollTo({left:on.offsetLeft-bar.clientWidth/2+on.offsetWidth/2})}}
+};
+let q=0;addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()})},{passive:true});
+addEventListener('resize',mark);mark();
+}</script>
 </body>
 </html>
